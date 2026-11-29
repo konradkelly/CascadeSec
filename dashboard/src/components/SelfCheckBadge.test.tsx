@@ -87,8 +87,32 @@ describe('SelfCheckBadge', () => {
     expect(badge({ diff: '...' })).toHaveTextContent('No self-check')
   })
 
-  it('passes', () => {
-    expect(badge({ self_check_passed: true })).toHaveTextContent('Self-check passed')
+  it('passes, and says what passing means', () => {
+    const el = badge({ self_check_passed: true })
+
+    expect(el).toHaveTextContent('Self-check passed')
+    // The gates hold only what the model states, so a pass is not a claim
+    // that nothing was assumed.
+    expect(el).toHaveAttribute('title', expect.stringContaining('none stated is not the same as none needed'))
+  })
+
+  it('reads an edit as not re-checked, not as failed', () => {
+    // review-api records an edit with the self-check reset: false, and
+    // cleared false, the shape of a fix that missed its finding. It was
+    // never scanned, so "original issue not cleared" would be false.
+    const edited: ProposedFix = {
+      diff: 'edited',
+      agent_diff: 'original',
+      self_check_passed: false,
+      cleared: false,
+      self_check_new_findings: [],
+      scan_errors: [],
+    }
+    const el = badge(edited)
+
+    expect(el).toHaveTextContent('Not re-checked')
+    expect(el).not.toHaveTextContent('failed')
+    expect(el).toHaveAttribute('title', expect.stringContaining('the scan of the commit it lands in'))
   })
 
   it('reads a held fix as held, with the gates in the title', () => {

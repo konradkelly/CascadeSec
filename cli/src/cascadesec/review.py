@@ -8,7 +8,7 @@ nothing here is new judgement. The API keeps the rules that matter: what
 this module says about prerequisites is the affordance, and review-api's
 409 is the guarantee, exactly as on the dashboard.
 
-  status labels           dashboard/src/components/StatusBadge.tsx
+  status labels, stages   dashboard/src/review/stage.ts
   raw grouping, reasons   dashboard/src/review/unmapped.ts
   self-check verdict      dashboard/src/components/SelfCheckBadge.tsx
   unmet prerequisites     dashboard/src/review/prerequisites.ts
@@ -18,6 +18,10 @@ this module says about prerequisites is the affordance, and review-api's
 import fnmatch
 import hashlib
 
+# The stored value stays what review-api writes, and `resolved` is written
+# when a reviewer approves or edits a fix, before anything is committed. So
+# it is shown as the stage that has happened (docs/completion.md phase 1
+# step 6, C12); `--status resolved` still filters on the stored value.
 STATUS_LABELS = {
     "raw": "Raw",
     "mapped": "Mapped",
@@ -25,18 +29,50 @@ STATUS_LABELS = {
     "needs-human-only": "Needs human",
     "superseded": "Superseded",
     "not-drafted": "Not drafted",
-    "resolved": "Resolved",
+    "resolved": "Approved",
 }
 STATUSES = tuple(STATUS_LABELS)
 
+# What a passing fix has been through, and what an edit has not. Same
+# wording as the dashboard's.
+PASSED_MEANS = ("The rescan cleared the finding and found nothing new, and no gate held the fix. "
+                "It stated no assumptions and no work needed outside this file; the gates hold only "
+                "what the model states, so none stated is not the same as none needed.")
+NOT_RECHECKED_MEANS = ("Edited by a reviewer. The scanner has not seen the edit; the scan of the "
+                       "commit it lands in is its check.")
+
 # The findings that have a control, in the order a reviewer works through
 # them: what is waiting for a decision, then what has no fix to decide on,
-# then what is settled. Raw findings are not here; they are grouped apart.
+# then what was approved, then what another fix cleared. Approved is not
+# settled: until it is committed and a scan stops reporting it, nothing has
+# changed in the repository. Raw findings are not here; they are grouped
+# apart.
 REVIEW_GROUPS = (
     ("to-review", "Fixes to review", ("fix-proposed", "needs-human-only")),
     ("open", "Open, no fix to review yet", ("mapped", "not-drafted")),
-    ("settled", "Settled", ("resolved", "superseded")),
+    ("approved", "Approved", ("resolved",)),
+    ("superseded", "Cleared by another fix", ("superseded",)),
 )
+
+
+def is_edited(fix):
+    """A reviewer edited this fix: review-api keeps the agent's diff the
+    first time and resets the self-check, and nothing scans the edit until
+    the commit it lands in is pushed (stage.ts isEdited)."""
+    return bool((fix or {}).get("agent_diff"))
+
+
+def status_label(finding):
+    """The status as a stage (stage.ts statusLabel)."""
+    status = finding.get("status")
+    fix = finding.get("proposed_fix") or {}
+    if status == "resolved":
+        committed = fix.get("committed") or {}
+        if committed.get("sha"):
+            return f"Committed in {committed['sha'][:7]}"
+        if is_edited(fix):
+            return "Approved, edited, not re-checked"
+    return STATUS_LABELS.get(status, status)
 
 SEVERITIES = ("critical", "high", "medium", "low")
 _SEVERITY_RANK = {s: i for i, s in enumerate(SEVERITIES)}
@@ -142,6 +178,8 @@ def human_gates(fix):
         gates.append("deletes a resource")
     if fix.get("assumptions"):
         gates.append("rests on assumptions")
+    if fix.get("required_elsewhere"):
+        gates.append("needs changes outside this file")
     if any(q.get("answer") == "unknown" for q in fix.get("questions") or []):
         gates.append("asked the repository something it could not answer")
     return gates
@@ -151,6 +189,11 @@ def self_check(fix):
     """(verdict, detail or None). The verdict is the dashboard badge's text."""
     if not fix or "self_check_passed" not in fix or fix.get("self_check_passed") is None:
         return "No self-check", None
+    # Before the failure branches: an edit is recorded with the self-check
+    # reset and cleared=false, the shape of a fix that missed its finding,
+    # and it was never scanned at all.
+    if is_edited(fix):
+        return "Not re-checked", NOT_RECHECKED_MEANS
     if fix["self_check_passed"]:
         return "Self-check passed", None
     gates = human_gates(fix)

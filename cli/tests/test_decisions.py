@@ -108,7 +108,10 @@ def test_approve_posts_the_decision_and_says_what_it_did(env, tmp_path, backend,
     assert code == 0
     assert fake.posts == [(FIX, {"action": "approved", "notes": "looks right"})]
     assert "Approved the fix for trivy AWS-0086 at infra/s3.tf:1-3" in out
-    assert "Resolved" in out
+    # review-api answers `resolved`; nothing is committed yet, so it is not
+    # called that.
+    assert "Status  Approved" in out
+    assert "Resolved" not in out
 
 
 def test_a_blocked_approval_names_each_unsettled_prerequisite(env, tmp_path, backend, signed_in,

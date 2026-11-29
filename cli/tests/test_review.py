@@ -93,6 +93,67 @@ def test_no_fix_is_no_self_check():
     assert review.self_check({"diff": "x"}) == ("No self-check", None)
 
 
+def test_an_edit_reads_as_not_rechecked_not_as_a_miss():
+    """review-api records an edit with the self-check reset and cleared
+    false, the shape of a fix that missed its finding; it was never
+    scanned."""
+    verdict, detail = review.self_check({"diff": "edited", "agent_diff": "original",
+                                         "self_check_passed": False, "cleared": False,
+                                         "self_check_new_findings": [], "scan_errors": []})
+    assert verdict == "Not re-checked"
+    assert "the scan of the commit it lands in" in detail
+
+
+def test_work_required_elsewhere_is_a_gate_as_on_the_dashboard():
+    """Held by this alone, the CLI read the fix as failed: 'original issue
+    not cleared', about a fix whose rescan was clean."""
+    verdict, detail = review.self_check({"self_check_passed": False, "cleared": True,
+                                         "required_elsewhere": ["grant kms:Decrypt to the role"]})
+    assert verdict == "Rescan clean, held for review"
+    assert detail.endswith("needs changes outside this file")
+
+
+# ---------- statuses as stages ----------
+
+COMMITTED = {"sha": "c0ffee1234567890c0ffee1234567890c0ffee12", "request_id": "r1",
+             "at": "2026-11-29T10:00:00Z"}
+
+
+def test_an_approved_fix_is_approved_not_resolved():
+    assert review.status_label(finding("a", status="resolved", proposed_fix={"diff": "d"})) == "Approved"
+    assert review.status_label(finding("a", status="resolved",
+                                       proposed_fix={"agent_diff": "o"})) == "Approved, edited, not re-checked"
+    assert review.status_label(finding("a", status="resolved",
+                                       proposed_fix={"committed": COMMITTED})) == "Committed in c0ffee1"
+    assert review.status_label(finding("a", status="needs-human-only",
+                                       proposed_fix={"committed": COMMITTED})) == "Needs human"
+    assert review.status_label(finding("a", status="superseded")) == "Superseded"
+
+
+def test_approved_is_not_grouped_as_settled():
+    groups = {key: statuses for key, _, statuses in review.REVIEW_GROUPS}
+    assert groups["approved"] == ("resolved",)
+    assert "settled" not in groups
+    covered = [s for _, _, statuses in review.REVIEW_GROUPS for s in statuses]
+    assert sorted(covered) == sorted(s for s in review.STATUSES if s != "raw")
+
+
+def test_status_labels_and_their_wording_match_the_dashboard():
+    """Read from stage.ts, so a reword on either side fails here."""
+    import pathlib
+    import re
+    ts = (pathlib.Path(__file__).parents[2] / "dashboard" / "src" / "review" / "stage.ts").read_text(encoding="utf-8")
+    block = ts.split("STATUS_LABELS")[1].split("}")[0]
+    assert dict(re.findall(r"^\s+'?([a-z-]+)'?: '([^']+)',$", block, re.M)) == review.STATUS_LABELS
+
+    def constant(name):
+        body = ts.split(f"export const {name} =")[1].split("\n\n")[0]
+        return "".join(re.findall(r"'([^']*)'", body))
+
+    assert constant("PASSED_MEANS") == review.PASSED_MEANS
+    assert constant("NOT_RECHECKED_MEANS") == review.NOT_RECHECKED_MEANS
+
+
 # ---------- prerequisites ----------
 
 def test_unmet_prerequisites_say_which_kind():
