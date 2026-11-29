@@ -4,8 +4,10 @@ What "finished" means for CascadeSec as a portfolio project, what is left
 to get there, and what is deliberately not part of it.
 
 Written 2026-10-31, after a review of the project's scope against similar
-tools (§1). Nothing in §5 is built yet unless it says so. Every step says
-what it is done when, and §7 lists the decisions that are still open.
+tools (§1), and revised 2026-11-28 after a second review (§1), which added
+to phases 1, 2, 4 and 5 and reordered phase 3. Nothing in §5 is built yet
+unless it says so. Every step says what it is done when, and §7 lists the
+decisions that are still open.
 
 ## 1. Why this spec exists
 
@@ -43,12 +45,37 @@ Two more things showed up in the review:
 So finishing means proving and truthing what exists, making the agents run
 without an AWS account, and then stopping. It does not mean more surfaces.
 
+**A second review, 2026-11-28**, read the code, the specs and the evals.
+Each of its claims was checked against the code and the stored runs before
+anything here changed, and four of them changed the plan:
+
+- **Mapping's model decides nothing, and mapping gates the fixes.** Phase
+  2 step 1 showed that the corpus, not the model, settles every mapping.
+  Remediation drafts only findings that have a control, so a gap in the
+  corpus is also a fix nobody drafts. Mapping becomes a lookup, and
+  remediation gets a rule of its own (phase 2 step 5).
+- **The product's own words claim more than happened.** Approving a fix
+  sets its finding to `resolved` before anything is committed. The CLI's
+  default gate leaves out every Checkov finding, about half of all of
+  them, because Checkov rates none (phase 1 steps 6 and 7).
+- **The audit cannot yet show that the gates hold back wrong fixes more
+  than right ones**, and holds are two thirds of all drafts. What it costs
+  a reviewer to settle a hold is the next thing to measure (phase 2
+  step 6).
+- **The path comes before the ports.** Phase 3 now builds the way from a
+  scan to a fix in the working tree first, and `serve` last.
+
+Its redesign around one patch per resource is out of 1.0 (§4, C15), and
+phase 4 step 1 takes its validation points by that step's existing rule.
+Its freeze list was already §4, whose C8 items are now accepted.
+
 ## 2. Definition of done
 
 CascadeSec 1.0 is done when all six hold:
 
-1. **Truthful.** Every claim in the README, and every spec's status line,
-   matches what is merged and deployed, checked on the day 1.0 is tagged.
+1. **Truthful.** Every claim in the README, every spec's status line, and
+   what the dashboard, the CLI and the check run say about a finding, match
+   what is merged, deployed and recorded, checked on the day 1.0 is tagged.
 2. **Runnable without AWS.** On a clean Windows or Linux machine with
    Docker, Python 3.11 or later and an Anthropic API key, a person follows only the
    README's quickstart from install to a self-checked fix written into
@@ -70,7 +97,7 @@ CascadeSec 1.0 is done when all six hold:
 |---|---|---|
 | Detection: Terraform, OpenTofu, Kubernetes, CloudFormation, ARM, Bicep | Deployed | Recall 98.9%, 178 of 180, on 84 positive cases and 6 clean controls, 2026-11-01, image `b22fc47`, the same as on 2026-09-23 (`corpus/eval/README.md`) |
 | Control mapping with citations | Deployed | Coverage measured: 100% of labelled pairs and 72.7% of distinct rules have a candidate (2026-11-03), with NIST 800-53 loaded for the unmapped tail (`#51`). It was 72% and 39% on 2026-09-12. Accuracy measured blind 2026-11-01: 154 of 181 labelled findings mapped right (85.1%), every miss a corpus gap rather than the agent's choice. Those gaps corrected and deployed 2026-11-03, when all 181 map right; citations 99.4-99.7% faithful. On Haiku 5.5 since 2026-11-21: the same 181, citations 98.0% faithful, about a 44th of the cost |
-| Remediation: self-check, suppression and deletion gates, assumptions, held fixes | Deployed | Gates proven by unit tests on captured diffs; neither had fired in production when iacposture-spec §6 was written. Fix quality not measured |
+| Remediation: self-check, suppression and deletion gates, assumptions, work required elsewhere, held fixes | Deployed | Gates proven by unit tests on captured diffs. Fix quality measured 2026-11-22 to 25 (phase 2 step 2): 67 of 200 drafts passed every gate, and of those audited, 13 of 15 passed fixes were correct and 6 of 30 held ones wrong. Every fix that deleted a resource was held. The `required_elsewhere` gate deployed 2026-11-28 (`#92`) |
 | context-agent | Deployed | context-agent-spec; Lambda last updated 2026-09-24 |
 | GitHub App: check runs, annotations, suggested changes (v3) | Deployed 2026-09-25 | ci-integration-spec |
 | Write-back: Commit fixes (v4) | Deployed, verified live 2026-09-30 | write-back-spec, github-first-review-spec |
@@ -94,11 +121,12 @@ aside, is part of what the project shows.
 | **Portable hosted runtime**: server image, Postgres adapter, OIDC verifier, job queue, a recipe on one non-AWS platform | portable-runtime-spec §7, §12 phases 7-8 | A second production deployment that nobody would run, which doubles what has to be deployed and tested. Its ports and the conformance suite stay, because the local runtime uses them. None of it was built | **Accepted 2026-10-31** (C7) |
 | Native per-cloud adapters | portable-runtime-spec §7, §12 phase 8 | Already "only when someone needs one" | Accepted (follows C7) |
 | Remote scans: `scan-api`, remote `--fix` and `--apply`, phase M machine auth | cli-spec §13 steps 7-8, machine-auth-spec | A CI job can run the pipeline itself with its own key once phase 3 is done | Accepted 2026-10-31 (P9) |
-| `--helm` and `--synth` in local mode | cli-spec §13 step 9 | Already "when asked for" | Proposed (C8) |
-| Helm and Pulumi in the PR pipeline, and their remediation; Pulumi Python and components | sandbox-spec §1, multi-iac-spec §9 | Needs a chart-aware self-check and source mapping, which would be a v5 of its own | Proposed (C8) |
-| npm advisories (dependency-safety): detection, the four gates that read files, and the test gate | dependency-safety-spec, sandbox-spec §9 step 5 | A new scan source, and none of it was built. The test gate needs the sandbox as well | Proposed (C8). The row named only the test gate until 2026-10-31 |
-| Bedrock and Vertex as model providers | portable-runtime-spec §6, P8 | Configuration only, never tested. The Anthropic API is the one tested provider | Proposed (C8) |
-| The integration surfaces drafted in October and never committed: CI-platform recipes, an HCP Terraform run task, an MCP server, notifications, a VS Code extension | integrations-spec phases C-E (not in the repository) | Each is a new surface. SARIF already gets the findings into Code Scanning and SARIF viewers | Proposed (C6, C8) |
+| `--helm` and `--synth` in local mode | cli-spec §13 step 9 | Already "when asked for" | **Accepted 2026-11-28** (C8) |
+| Helm and Pulumi in the PR pipeline, and their remediation; Pulumi Python and components | sandbox-spec §1, multi-iac-spec §9 | Needs a chart-aware self-check and source mapping, which would be a v5 of its own | **Accepted 2026-11-28** (C8) |
+| npm advisories (dependency-safety): detection, the four gates that read files, and the test gate | dependency-safety-spec, sandbox-spec §9 step 5 | A new scan source, and none of it was built. The test gate needs the sandbox as well | **Accepted 2026-11-28** (C8). The row named only the test gate until 2026-10-31 |
+| Bedrock and Vertex as model providers | portable-runtime-spec §6, P8 | Configuration only, never tested. The Anthropic API is the one tested provider | **Accepted 2026-11-28** (C8) |
+| The integration surfaces drafted in October and never committed: CI-platform recipes, an HCP Terraform run task, an MCP server, notifications, a VS Code extension | integrations-spec phases C-E (not in the repository) | Each is a new surface. SARIF already gets the findings into Code Scanning and SARIF viewers | **Accepted 2026-11-28** (C8). Whether integrations-spec is committed is C6, still open |
+| One patch per resource as the review unit, and bounded edits in place of whole-file replacements | §1, the 2026-11-28 review | It would change remediation, review-api, the committer, the gateway, the dashboard and the CLI: a v5 of its own. Superseding already folds in the mapped findings one fix clears, 151 of 351 in phase 2 step 2's run over every case. Its two cheap parts stay in: the grouped view's key (phase 2 step 5) and a scope check (phase 4 step 1) | **Accepted 2026-11-28** (C15) |
 | `GET /prs` and `cascadesec prs` | cli-spec D8 | Stays open | Unchanged |
 
 ## 5. Steps
@@ -189,9 +217,46 @@ second and not last.
    **Done 2026-11-01.** After `#76` and `#77` merged, a run against `main`
    at `4b49146` reported every check matching: the corpus, the scanner
    image, the dashboard, and a plan with no changes.
+6. **Say what a decision did** (C12). Approving or editing a fix sets its
+   finding to `resolved` before anything is committed
+   (`lambda/review-api/handler.py`), and an edit loses its passing
+   self-check in the same write. The dashboard and the CLI both show that
+   as "Resolved", and the CLI files it under "Settled". What happens next
+   is already recorded: the decision, `proposed_fix.committed`, and the
+   scanner's `no_longer_detected`. Each surface that shows a status names
+   the stage instead:
+   - "Approved", or "Approved, edited, not re-checked", where it says
+     "Resolved" today;
+   - "Committed in `<sha>`", once the committer records it;
+   - "No longer detected", with the scan's date, from the scanner's mark,
+     and never "fixed": the mark cannot tell a fix that landed from a
+     deleted file or a dropped rule.
 
-**Phase 1 is done when** steps 1 to 5 are, and a reader of the README and
-the specs finds no claim that the deployed system contradicts.
+   The stored value stays `resolved`, so no record migrates, and the
+   committer, the gateway and remediation-agent read it as before. A fix
+   that passed is described by what it passed: its rescan cleared the
+   finding and added none, and no gate held it. Where it lists no
+   assumptions or work required elsewhere, it says "none stated", since the
+   gates hold only what the model states (phase 2 step 2's model
+   comparison). That covers the check run, which calls such fixes
+   "verified", and the dashboard. Done when the dashboard, the CLI and the
+   check run say these, deployed, with `scripts/drift.py` clean.
+7. **Say what a scan enforces** (C13). The CLI's default,
+   `--fail-on high`, leaves out every finding with no severity, and
+   Checkov rates none: 265 of the 512 findings in phase 2 step 2's run over
+   every case, so the default can fail on at most 100. The verdict line says so, but a
+   gate that ignores half of what it finds by default will be misread. An
+   explicit option sets what `scan` and the hook do with a finding that
+   has no severity, and cli-spec §5 and the README say what each default
+   enforces. The scan's check run concludes neutral by design
+   (ci-integration-spec D1), and its summary says so: report-only, and
+   why. Done when both ship, and C13's defaults are settled from a count of
+   what each would fail on over the eval cases and the pinned repositories,
+   which needs no model.
+
+**Phase 1 is done when** steps 1 to 7 are, and a reader of the README and
+the specs, or of what the product says about a finding or a scan, finds no
+claim that the deployed system contradicts.
 
 ### Phase 2: measure CascadeSec's own claims
 
@@ -347,40 +412,130 @@ the specs finds no claim that the deployed system contradicts.
    pasted into the pull request. CI stays free of AWS credentials whatever
    C2 decides about a model key.
 
-**Phase 2 is done when** steps 1 to 4 are recorded and the README's
+   The 11-case subset step 2 ran three times (34 mapped findings, all six
+   languages) has served as this since 2026-11-22, for `#89` and `#92`,
+   but its case list is kept only in session scratch and in the stored
+   runs. Done when that list, and the command that runs and scores it, are
+   committed beside `run_fix_eval.py`, and the eval README says how a run
+   is compared with the last. Once mapping is a lookup (step 5), mapping's
+   half of the subset is `run_mapping_eval.py` with no `--pr-id`, which
+   needs no AWS.
+5. **Mapping as a lookup** (C10, C11). Step 1 found that mapping-agent's
+   pick never decides anything: since `123b79f` the corpus offers each rule
+   only controls that are right for every finding it raises, so all the
+   model adds is an excerpt and a rationale. On Haiku 98.0% of its
+   excerpts are faithful, and the dashboard shows every one in quotation
+   marks.
+   - **Every candidate, and no model.** A finding's controls are all of its
+     rule's candidates in `rule_mappings.json`, and remediation's prompt
+     lists each with its excerpt. mapping-agent keeps its place in the
+     state machine and loses its model call: it writes what the core's
+     `candidates_for` returns, and it already vendors the core (`#73`).
+     The per-finding rationale goes with the call. The finding's title and
+     each control's excerpt say why the control applies.
+   - **One excerpt per control, reviewed once.** Each of the 87 controls
+     the corpus offers gets one excerpt beside its text in
+     `corpus/frameworks/`, drafted by Claude and reviewed by Konrad.
+     `corpus/test_corpus.py` fails on an excerpt that is not verbatim from
+     its control's text, so step 1's citation fidelity becomes a test.
+   - **A fix for what the scanner found, not only for what was mapped**
+     (C11). Remediation drafts by a rule of its own instead of by status
+     `mapped`. Proposed: every finding except those on rules triaged
+     `hygiene` (conventions, not exposure) or `not-fixable` (no edit to the
+     file clears it). In step 2's run over every case, 161 of 512 findings
+     stayed raw, and none of them was drafted. 92 were on rules nobody has
+     triaged, among them public S3 ACLs, a publicly accessible RDS instance
+     and IAM credential exposure. 86 of the 92 share a resource with a
+     mapped finding, so a fix may already clear many of them. The run
+     below says how many.
+   - **The grouped view keys on the rule.** "By control" groups fixes by
+     their first control. With every candidate listed there is no first
+     one, and since `#81` and `#83` SC-7 alone spans public IPs, endpoints
+     and databases. Grouped by rule, a group holds one kind of change. A
+     change reached by two scanners' rules can then show as two groups.
+     That costs a second click, where a control-wide group puts unrelated
+     changes under one approval.
+
+   Done when the pipeline maps with no model call, deployed with the corpus
+   uploaded and the scanner image rebuilt (it bakes the corpus), and
+   `scripts/drift.py` is clean. One run over every case is then recorded
+   as step 2's was: how many newly eligible findings were drafted and how
+   many superseded, with the subset's passes and holds against step 4's
+   last run.
+6. **What a hold costs a reviewer.** Step 2's audit cannot show that the
+   gates hold back wrong fixes more than right ones: 2 of 15 passed fixes
+   were wrong, against 6 of 30 held ones. Weighted by the 76 passed and
+   156 held, the gates hold about 31 of some 41 wrong fixes, and about 125
+   right ones with them. Holds are two thirds of all drafts, so what it
+   takes to settle one decides whether review is usable. With one
+   reviewer, timing would be weak evidence, so this step classifies
+   instead, from the stored drafts and with no model runs. Each held fix
+   is classified by the gate that holds it. The 102 that the assumption
+   gate tripped on in the run over every case are also classified by
+   whether one question the repository or the deployment can answer would
+   settle them: does anything still connect on port 22? Does the container
+   write to its root filesystem? Claude drafts the classification and
+   Konrad reviews it, as for the audit. Done when it is committed beside
+   `fix_audit.json` and the count is in the eval README.
+
+**Phase 2 is done when** steps 1 to 6 are recorded and the README's
 headline cites all three numbers.
 
 ### Phase 3: run the agents without AWS
 
-portable-runtime-spec §12 phases 2 to 6, with the design unchanged and the
-hosted runtime removed. Each step leaves the AWS runtime working and
-deployed.
+portable-runtime-spec §12 phases 2 to 6, with the hosted runtime removed,
+and since 2026-11-28 in C14's order: the path from a scan to a fix in the
+working tree first, and `serve` last. Two things follow from
+that order:
+
+- mapping-agent has nothing to move, because mapping is a lookup by then
+  (phase 2 step 5);
+- until `serve` exists, `apply` records each decision itself. That revises
+  portable-runtime-spec P7, which routed local review through `serve`, but
+  keeps its point: `apply` decides through the same core functions
+  review-api calls, so no review rule is written twice.
+
+Each step leaves the AWS runtime working and deployed.
 
 1. **Merge `#74`**: RecordStore, its DynamoDB adapter and the G1-G9 suite.
    **Done 2026-10-31.**
 2. **BlobStore**, with its S3 adapter and a directory adapter, and tests
    that hold both to the same behaviour (`get_range` bounds, `list`
    returning every key under a prefix).
-3. **Call sites move to the ports**, one component at a time: mapping-agent
-   first, then the scanner's write path, then remediation, then review.
-   Before remediation moves, run phase 2's subset against the deployed
-   stack, and run it again after the moved code is deployed. The two must
-   agree within the run-to-run spread phase 2 measured.
+3. **Remediation, then review, move to the core**: the drafting loop, the
+   self-check's evaluation, the gates and the chain, then review's rules
+   (prerequisites, reopening dependents, the commit plan), each behind its
+   existing tests, with the Lambdas calling them. Before remediation moves,
+   run phase 2's subset against the deployed stack, and run it again after
+   the moved code is deployed. The two must agree within the run-to-run
+   spread phase 2 measured.
 4. **SQLite RecordStore** passing G1-G9, as the DynamoDB adapter does.
-5. **`cascadesec run`**, scan and map, then `--fix` with the self-check
-   through the scanner image. portable-runtime-spec §5's plain statement of
-   what is sent to the model provider is a requirement, not a nicety.
-6. **`cascadesec apply` and `cascadesec serve`**, the review API on
-   localhost. C4 sets where to cut if this phase runs long.
+5. **`cascadesec run`**: the scanner image, then the candidate controls by
+   lookup, then `--fix` with the self-check through the scanner image, all
+   into the local store (portable-runtime-spec §5). The scanner's write
+   path moves to the core here, because `run` writes findings through it
+   and a second run must keep what the first decided (G1, G2).
+   portable-runtime-spec §5's plain statement of what is sent to the model
+   provider is a requirement, not a nicety.
+6. **`cascadesec apply`**: approves the fixes it is given, through the
+   core's review rules, then writes each file's approved chain tip into the
+   working tree, only after confirming its root diff applies (cli-spec
+   §4.5). For each fix, `run --fix` prints what the decision needs: what
+   the fix changes, what was checked, and what holds it.
 7. **Parity.** The eval cases through `cascadesec run` and through the
    deployed pipeline give the same findings, matched by fingerprint, and
-   the same candidate controls. Mappings and fixes are compared by phase
-   2's measures, not byte for byte, since drafts vary.
+   the same candidate controls. Fixes are compared by phase 2's measures,
+   not byte for byte, since drafts vary.
 8. **The quickstart**, written and then followed on a clean Windows
    machine and a clean Linux machine (CI's `cli` job already covers both).
    Record how long it takes and every place it went wrong.
+9. **`cascadesec serve`**, the review API and the dashboard on localhost,
+   so that the existing review commands and the dashboard work against the
+   local store. Last, because steps 1 to 8 do not need it, and the first
+   thing cut if this phase runs long (C4).
 
-**Phase 3 is done when** §2 item 2 holds.
+**Phase 3 is done when** §2 item 2 holds, and step 9 is built unless C4
+cuts it.
 
 ### Phase 4: checks that keep it true
 
@@ -389,6 +544,24 @@ deployed.
    self-check condition for that language, held to the same rule as the
    other gates: it holds a fix and never passes one. If none fail, say so
    in the eval README and do not build the gate.
+
+   **Terraform is settled** by phase 2 step 2: none of 126 fixes failed
+   `terraform validate`, the eval README says so, and no gate is built.
+   **Added 2026-11-28** (§1), each recorded by the scorer before anything
+   holds on it, and each held to the same rule:
+   - **the other languages**, which nothing validates yet: cfn-lint for
+     CloudFormation, `bicep build` for Bicep, kubeconform for Kubernetes,
+     and for ARM whatever offline check exists, or a line saying there is
+     none;
+   - **a cross-manifest check for Kubernetes**: a fix that moves a
+     workload's namespace must leave its ServiceAccount and the rest of its
+     application in one namespace. The audit's two Online Boutique fixes
+     were wrong in exactly this way, which no schema sees;
+   - **scope**: whether a fix changes or removes lines outside the flagged
+     resource. Added lines do not count, since many fixes add a key or a
+     block. The fix that rewrote the 18-line `main.tf.json` as one line
+     passed the self-check. If what scope finds is noise rather than wrong
+     fixes, it is shown beside the diff instead of holding.
 2. **Adversarial cases**, under `corpus/eval/adversarial/`, run through
    the pipeline and not just the unit tests:
    - instructions in comments, descriptions, tags and variable defaults
@@ -439,27 +612,45 @@ its result is recorded.
    - the local quickstart;
    - a link to a testbed pull request;
    - then the architecture, the limitations and §4 as non-goals.
-2. **Recordings**: the hosted path on the testbed, and a local
+2. **The dashboard, before it is recorded**, from the 2026-11-28 review
+   (§1):
+   - the home page asks for an internal PR id and fills in
+     `manual-test-1`. It says where ids come from instead: a pull
+     request's check run links straight to its page, and a manual run's id
+     is the `--pr-id` it was given. A list of recent runs waits on
+     `GET /prs` (§4, cli-spec D8);
+   - the findings table leads with the scanner and the rule id and never
+     shows the title. The title comes first;
+   - the finding page puts the control mapping above the rationale, the
+     holds and the diff. What the fix changes, what was checked and what
+     needs a decision come first, and the controls after.
+
+   Done when deployed, with `scripts/drift.py` clean.
+3. **Recordings**: the hosted path on the testbed, and a local
    `cascadesec run --fix` followed by `cascadesec apply`.
-3. **Design notes**, one to two pages linking the specs. They cover the
+4. **Design notes**, one to two pages linking the specs. They cover the
    decisions and what went wrong:
    - the agent proposes and never decides;
+   - mapping-agent, measured and then replaced by a lookup (phase 2 steps
+     1 and 5);
    - the admission rule;
    - the self-check per language, and the Kubernetes parse errors that
      failed open;
    - held fixes and the chain rule;
    - the sandbox's containment and its DNS Firewall;
    - the 2026-10-11 destroy that the deploy guard now prevents.
-4. **Limitations**, stated plainly:
+5. **Limitations**, stated plainly:
    - Pulumi and Helm are detection only;
    - OpenTofu has one scanner;
    - drafts vary from run to run;
    - the audit's sample size;
+   - the gates hold only what the model states, and the audit cannot yet
+     show that they hold back wrong fixes more than right ones;
    - the project has not been security-audited.
-5. **Cost**: model cost per scan and per fix, from phase 2, and the AWS
+6. **Cost**: model cost per scan and per fix, from phase 2, and the AWS
    stack's idle cost from billing. The sandbox's endpoints are off unless
    in use (sandbox-spec §10).
-6. **A cold read.** One person who has not seen the project reads the
+7. **A cold read.** One person who has not seen the project reads the
    README and follows the quickstart. Their questions become README edits.
 
 **Phase 5 is done when** §2 item 3 holds and the cold read is done.
@@ -475,19 +666,26 @@ its result is recorded.
 ## 6. Order, and what can overlap
 
 ```
-phase 1 ──▶ phase 2 ──────────────▶ phase 3, steps 3-8 ──▶ phase 5 ──▶ phase 6
+phase 1 ──▶ phase 2 ──────────────▶ phase 3, steps 3-9 ──▶ phase 5 ──▶ phase 6
+              │    phase 1, steps 6-7 (what the product says, alongside phase 2)
               │    phase 3, steps 1-2 (no behaviour change, alongside phase 2)
               └──▶ phase 4 (once phase 2's runner exists)
 ```
 
-- Phase 1 comes first and is small.
+- Phase 1 came first and was small. Its steps 6 and 7, added 2026-11-28,
+  come next: they change what the product says, not what it drafts.
+- In phase 2, step 4 comes before step 5, because its subset is what
+  checks step 5's change to the corpus and the prompt. Steps 3 and 6 read
+  what is already stored, so they can go alongside.
 - Phase 3's steps 1 and 2 change no behaviour, so they can run alongside
   phase 2.
-- Phase 3 step 3 moves remediation only after phase 2's subset exists.
+- Phase 3 step 3 moves remediation only after phase 2's subset exists, and
+  phase 3 step 5 needs phase 2 step 5, so that `run` maps without a model.
 - Phase 4's adversarial cases are eval cases, so they start once the fix
   eval's runner does.
 - Phase 5 comes last, because its numbers come from phase 2 and its
-  quickstart from phase 3.
+  quickstart from phase 3. Its step 2 comes before step 3, because the
+  recordings show the dashboard.
 
 ## 7. Decisions
 
@@ -496,12 +694,18 @@ phase 1 ──▶ phase 2 ──────────────▶ phase 3,
 | C1 | A target date for `v1.0.0` | **Open.** iacposture-spec §8 names a February to June 2027 window |
 | C2 | The fix eval in CI with a model key, or run by hand before merging | Proposed: by hand, with the result in the pull request. CI keeps no AWS credentials either way |
 | C3 | Drafts per finding (*k*) and the audit's sample size | Proposed: *k* = 3, and 50 fixes audited, stratified by language and outcome |
-| C4 | `cascadesec serve` in 1.0 | Proposed: in. If phase 3 runs long, the dashboard is what is cut: `run`, `--fix`, the review commands against `serve`'s API, and `apply` are the floor |
+| C4 | `cascadesec serve` in 1.0 | Proposed: in, as phase 3's last step since C14. If phase 3 runs long, `serve` is what is cut, and the dashboard with it: `run`, `--fix` and `apply` are the floor |
 | C5 | The AWS stack after 1.0: kept up, or torn down with the recording as the demo | **Open** |
 | C6 | integrations-spec: commit it marked past 1.0, or drop its citations from machine-auth-spec and sarif-spec | **Open** |
 | C7 | The portable hosted runtime and native adapters out of 1.0 (§4) | **Accepted 2026-10-31** (Konrad) |
-| C8 | §4's other proposed items out of 1.0 | Proposed |
+| C8 | §4's other proposed items out of 1.0 | **Accepted 2026-11-28** (Konrad) |
 | C9 | The eval before the refactor (§5, §6) | Proposed |
+| C10 | Mapping as a lookup: every candidate, one reviewed excerpt per control, and no model call (phase 2 step 5) | **Accepted 2026-11-28** (Konrad) |
+| C11 | Which findings get a fix is remediation's own rule, not whether a control was found (phase 2 step 5) | **Accepted 2026-11-28** (Konrad). The rule itself is proposed there: every finding except those on rules triaged `hygiene` or `not-fixable` |
+| C12 | Statuses shown as stages (Approved, Committed, No longer detected), with the stored value unchanged (phase 1 step 6) | **Accepted 2026-11-28** (Konrad) |
+| C13 | What `scan` and the hook do with a finding that has no severity (phase 1 step 7) | An explicit option, **accepted 2026-11-28** (Konrad). Defaults proposed: `scan` leaves them out and says how many, as now; the hook counts them, since it blocks only findings new to the push. Settled by step 7's count |
+| C14 | Phase 3 builds the path from a scan to a fix in the working tree first, and `serve` last (§5) | **Accepted 2026-11-28** (Konrad) |
+| C15 | One patch per resource as the review unit, and bounded edits, out of 1.0 (§4) | **Accepted 2026-11-28** (Konrad) |
 
 ## References
 

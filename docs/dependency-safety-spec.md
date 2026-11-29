@@ -16,8 +16,8 @@ is what the measurement confirms.
 detected, and none of §3's gates exists. The test gate (§5) is past 1.0
 (`docs/completion.md` §4): it runs in the sandbox, and sandbox-spec §9
 step 5, which would build it, has not started. Detection and the four
-gates that read only files are proposed past 1.0 as well (completion C8),
-since they would add a scan source.
+gates that read only files are past 1.0 as well (completion C8, accepted
+2026-11-28), since they would add a scan source.
 
 ## 0. What Trivy gives us, measured
 

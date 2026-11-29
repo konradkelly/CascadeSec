@@ -666,7 +666,7 @@ work. **S** (scan) needs no auth until remote mode.
 **For 1.0** (`docs/completion.md`), track R and steps 1 to 6 of track S are
 complete. Steps 7 to 9 are past 1.0. What the CLI still gains before 1.0
 comes from the portable runtime instead: `cascadesec run`, `--fix`,
-`serve` and `apply` (portable-runtime-spec §5).
+`apply` and then `serve` (portable-runtime-spec §5, completion C14).
 
 **Track R: review, phase H**
 

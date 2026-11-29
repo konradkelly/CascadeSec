@@ -27,6 +27,13 @@ day for mapping-agent (§12).
 from. The ports and the conformance suite are unchanged by that, because
 the local runtime needs them too.
 
+**Revised 2026-11-29**, for decisions taken on 2026-11-28 after a second
+review (`docs/completion.md` §1). Completion phase 3 builds this runtime
+path first (C14): `apply` comes before `serve`, and approves through the
+core's review rules until `serve` exists (P7). Mapping becomes a lookup
+with no model call (C10), so `run` needs a model only for `--fix`. Bedrock
+and Vertex are past 1.0 (P8, C8). §5, §6, §11 and §12 say so.
+
 ## 1. How much is actually AWS
 
 Less than the architecture diagram suggests. Measured on `main` on
@@ -186,9 +193,9 @@ is past 1.0 (§7).
 ```
 cascadesec run ./infra                    scan and map: findings with cited controls
 cascadesec run ./infra --fix              ...and draft self-checked fixes
+cascadesec apply                          approve fixes and write them into the working tree
 cascadesec serve                          the review API and dashboard on localhost
 cascadesec findings / show / approve ...  the existing review commands, against it
-cascadesec apply                          write approved fixes into the working tree
 ```
 
 - **State** lives in the user's state directory, under one folder per
@@ -197,17 +204,20 @@ cascadesec apply                          write approved fixes into the working 
   would put scan results in git. `--state-dir` overrides.
 - **Scanning** is the published scanner image, as cli-spec §3.2 already
   defines it: pinned by digest, `--network none`.
-- **Mapping and fixes** use the user's own model key (§6). The cost prompt
-  is `scan.py`'s, and `--fix` without a terminal needs `--yes`, as in
-  cli-spec §4.5.
+- **Fixes** use the user's own model key (§6), and mapping uses none: once
+  it is a lookup (completion C10), a finding's controls are its rule's
+  candidates. The cost prompt is `scan.py`'s, and `--fix` without a
+  terminal needs `--yes`, as in cli-spec §4.5.
 - **The self-check** runs the scanner image again on the corrected file,
   exactly as remediation-agent calls iac-scanner today, but through the
   container instead of a Lambda invoke.
-- **Review** goes through the same review API. `cascadesec serve` runs it
-  over the local store, bound to 127.0.0.1, with no sign-in, and serves the
-  dashboard's static build. The CLI's review commands already speak to
-  "a deployment" (cli-spec §10); this is one more, so no review command is
-  written twice.
+- **Review** keeps one set of rules, in the core. `cascadesec apply` uses
+  them first: it approves the fixes it is given, as review-api would,
+  before it writes anything (completion C14). `cascadesec serve` follows:
+  it runs the review API over the local store, bound to 127.0.0.1, with no
+  sign-in, and serves the dashboard's static build. The CLI's review
+  commands already speak to "a deployment" (cli-spec §10); this is one
+  more, so no review command is written twice.
 - **Commit** has no GitHub App locally. `cascadesec apply` writes each
   file's approved chain tip into the working tree, only after confirming
   its root diff applies to the local file, as cli-spec §4.5's `--apply`
@@ -215,9 +225,10 @@ cascadesec apply                          write approved fixes into the working 
 
 **Network, said plainly.** Detection-only local mode (`cascadesec scan`,
 cli-spec §3) sends nothing anywhere, and still runs under `--network none`.
-`run` does not have that property: mapping and fixes send the finding, the
-candidate controls, and the file being fixed to the model provider. The
-help text and the first-run prompt say so, and say which provider.
+`run` alone sends nothing either, once its mapping is a lookup (C10).
+`run --fix` does not have that property: it sends the finding, its
+controls, and the file being fixed to the model provider. The help text
+and the first-run prompt say so, and say which provider.
 
 ## 6. The model
 
@@ -226,7 +237,8 @@ service, so the model follows the runtime rather than tying it to one
 cloud: the Anthropic API by default, and Amazon Bedrock or Google Vertex AI
 where a team must keep traffic inside its cloud account. That choice is
 configuration, read by the core's one client factory. It is not a fork in
-the agents.
+the agents. Bedrock and Vertex are past 1.0 (P8): the Anthropic API is the
+one tested provider.
 
 The model id is configuration too, as `ANTHROPIC_MODEL` is in the Lambdas
 today. Providers name models differently, so the setting is per provider.
@@ -337,8 +349,8 @@ The other six zips stay single files until each one first imports the core
   An adapter PR that adds an `if` about findings is the warning sign.
 - **Local cost.** `--fix` spends the user's money on their key. The prompt
   states the estimate, as `scan.py` does.
-- **Code leaving the machine.** `run` sends code to the model provider.
-  §5's plain statement is a requirement, not a nicety.
+- **Code leaving the machine.** `run --fix` sends code to the model
+  provider. §5's plain statement is a requirement, not a nicety.
 
 ## 11. Decisions
 
@@ -350,8 +362,8 @@ The other six zips stay single files until each one first imports the core
 | P4 | §4's conformance suite gates every RecordStore adapter, DynamoDB's included | Proposed |
 | P5 | Portable hosted on containers, Postgres and S3-compatible storage, not per-cloud native adapters (§7) | **Past 1.0**, 2026-10-31 (Konrad, `docs/completion.md` C7). The design stands if it is reopened |
 | P6 | Vendor the core into each Lambda zip (§8) | Built 2026-10-31 for mapping-agent, from a build directory the deploy guard assembles |
-| P7 | Local review through `cascadesec serve` and the existing commands, not a second review path (§5) | Proposed |
-| P8 | Model provider is configuration: Anthropic API, Bedrock or Vertex (§6) | Proposed |
+| P7 | Local review through `cascadesec serve` and the existing commands, not a second review path (§5) | **Revised 2026-11-28** (Konrad, `docs/completion.md` C14): `cascadesec apply` comes first and approves through the core's review rules, so no rule is written twice; `serve` and the existing commands follow it |
+| P8 | Model provider is configuration: Anthropic API, Bedrock or Vertex (§6) | **Past 1.0** for Bedrock and Vertex, 2026-11-28 (Konrad, `docs/completion.md` C8): configuration only, never tested. The design stands if it is reopened |
 | P9 | Lower S7 and phase M's priority (§9) | Accepted 2026-10-31 (Konrad): this runtime before the CLI's remote scans |
 
 ## 12. Build order
@@ -390,21 +402,28 @@ Each phase leaves the AWS runtime working and deployed.
      that returned only a query's first page, and 1 on a `set_if_absent`
      that overwrote.
    - **Next:** BlobStore with its S3 adapter. Then call sites move,
-     component by component, starting with mapping-agent, which already
-     carries the core.
+     component by component, starting with remediation (phase 3).
+     mapping-agent, which already carries the core, has nothing to move:
+     it loses its model call instead (`docs/completion.md` C10).
 3. **The core.** Logic moves out of the handlers into `cascadesec_core`,
-   component by component: mapping, then the scanner's write path, then
-   remediation, then review. The handlers shrink to adapters.
+   component by component: remediation, then review. The handlers shrink
+   to adapters. Mapping is a lookup by then and has nothing to move, and
+   the scanner's write path moves with phase 5, which writes findings
+   through it (completion C10, C14). Until 2026-11-28 the order was
+   mapping, the write path, remediation, then review.
 4. **Local stores.** SQLite and directory adapters pass the same suite.
-5. **`cascadesec run`.** In-process Runner, scan and map; then `--fix`, with
-   the self-check through the scanner image.
-6. **Local review.** `cascadesec serve`, then `cascadesec apply`.
+5. **`cascadesec run`.** In-process Runner, scan and map by lookup, with the
+   scanner's write path moved to the core; then `--fix`, with the
+   self-check through the scanner image.
+6. **Local review.** `cascadesec apply`, approving through the core's
+   review rules, then `cascadesec serve` (P7, as revised).
 7. **Portable hosted.** Server image, Postgres adapter, OIDC, one recipe on
    one platform. **Past 1.0** (§7).
 8. **Native adapters**, only when someone needs one. **Past 1.0** (§7).
 
 Phases 1 to 4 change no behaviour anywhere and can interleave with track
 S. Phase 5 is the first thing a user can run. Phases 2 to 6 are
-`docs/completion.md` phase 3, which adds one ordering rule: remediation's
+`docs/completion.md` phase 3, which adds two ordering rules: remediation's
 call sites move only after completion phase 2's fix-quality subset exists,
-so the move can be measured before and after.
+so the move can be measured before and after; and `serve` comes last,
+after the quickstart (C14).
