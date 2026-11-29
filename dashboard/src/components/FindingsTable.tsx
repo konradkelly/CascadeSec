@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { cdkSource } from '../review/cdk'
+import { STATUS_LABELS } from '../review/stage'
 import type { Finding, FindingStatus } from '../types/finding'
 import { SelfCheckBadge } from './SelfCheckBadge'
 import { SeverityBadge } from './SeverityBadge'
@@ -79,7 +80,7 @@ export function FindingsTable({
             const count = findings.filter((f) => f.status === s).length
             return (
               <option key={s} value={s} disabled={count === 0}>
-                {s} ({count})
+                {STATUS_LABELS[s]} ({count})
               </option>
             )
           })}
@@ -103,7 +104,7 @@ export function FindingsTable({
             {filtered.map((finding) => (
               <tr key={finding.finding_id}>
                 <td>
-                  <StatusBadge status={finding.status} />
+                  <StatusBadge status={finding.status} proposedFix={finding.proposed_fix} />
                 </td>
                 <td>
                   <Link
@@ -125,9 +126,9 @@ export function FindingsTable({
                   {finding.no_longer_detected && (
                     <span
                       className="badge badge--muted"
-                      title={`Not reported by a scan since ${finding.no_longer_detected}`}
+                      title={`Not reported by a scan since ${finding.no_longer_detected}. The scanner cannot tell a fix that landed from code that went away or a rule that stopped matching.`}
                     >
-                      Gone from the code
+                      No longer detected
                     </span>
                   )}
                 </td>

@@ -533,6 +533,22 @@ def test_summary_says_why_a_verified_fix_was_left_out():
     assert "`CKV_AWS_24` not posted -- drafted on top of a fix held for review" in summary
 
 
+def test_summary_says_what_a_posted_fix_passed_and_what_it_did_not_show():
+    """A pass is a clean rescan and no gate; the gates hold only what the
+    model states (docs/completion.md phase 1 step 6)."""
+    state = {"pr_id": "p", "github": GITHUB, "fetch": {"kept_count": 1}, "scan": {}}
+
+    def summary(posted, held):
+        return handler.build_summary(state=state, findings=[], on_added=[], posted=posted, held=held,
+                                     remediate=True, offer_fixes=False, trigger="fixes")
+
+    posted = summary([{"file": "f.tf", "hunks": [{}]}], [])
+    assert handler.PASSED_MEANS in posted
+    assert "none stated is not the same as none needed" in posted
+    # Nothing posted or offered: nothing to explain.
+    assert handler.PASSED_MEANS not in summary([], [{"file": "g.tf", "reason": "held for review"}])
+
+
 HEAD_FILE = "a\nb\nc\nd\n"
 CORRECTED = "a\nb\nC\nd\n"
 
@@ -985,6 +1001,8 @@ def test_a_committed_click_is_reported_on_the_new_commit():
     assert result == {"reported": "committed"}
     assert body["name"] == "CascadeSec fixes" and body["name"] != handler.CHECK_NAME
     assert body["head_sha"] == "c" * 40 and body["conclusion"] == "success"
+    # Self-checked, not verified, as on the rest of the check run.
+    assert body["output"]["title"] == "Committed 1 file(s) of self-checked fixes"
     summary = body["output"]["summary"]
     assert "Committed in `ccccccc`" in summary and "after konradkelly clicked" in summary
     assert "@konradkelly" not in summary

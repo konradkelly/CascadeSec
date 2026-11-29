@@ -108,8 +108,8 @@ def findings(result, out):
             verdict, _ = review.self_check(f.get("proposed_fix"))
             notes = [verdict] if f.get("proposed_fix") else []
             if f.get("no_longer_detected"):
-                notes.append("gone from the code")
-            rows.append([f["finding_id"], review.STATUS_LABELS.get(f["status"], f["status"]),
+                notes.append("no longer detected")
+            rows.append([f["finding_id"], review.status_label(f),
                          _severity(f), _rule(f), review.location(f), ", ".join(notes)])
         out.table(["ID", "STATUS", "SEVERITY", "RULE", "LOCATION", "NOTES"], rows)
 
@@ -155,7 +155,7 @@ def show(result, out):
         facts.append(("Synthesized into", f["file"]))
     facts += [
         ("Severity", _severity(f)),
-        ("Status", review.STATUS_LABELS.get(f["status"], f["status"])),
+        ("Status", review.status_label(f)),
         ("Self-check", verdict + (f" ({detail})" if detail else "")),
     ]
     width = max(len(k) for k, _ in facts)
@@ -166,8 +166,9 @@ def show(result, out):
         out.line()
         out.wrap(review.CDK_EXPLAINER)
     if f.get("no_longer_detected"):
-        _alert(out, "The latest scan no longer reports this finding.",
-               "Either the fix landed, the code went away, or the rule stopped matching; the "
+        _alert(out, "No longer detected.",
+               "The latest scan does not report this finding. Either the fix landed, the code "
+               "went away, or the rule stopped matching; the "
                "scanner cannot tell which, so it is kept with its history. First absent "
                f"{_when(f['no_longer_detected'])}.")
 
@@ -251,6 +252,12 @@ def _fix_sections(result, fix, out):
                "Removing a resource always satisfies the scanner, but the running system may "
                "depend on it.", fix["dropped_resources"])
 
+    if fix.get("required_elsewhere"):
+        _alert(out, "This fix needs changes outside this file.",
+               "It applies cleanly without them, and the rescan cannot see what is missing, but "
+               "until they are made it breaks something or leaves the weakness in place:",
+               fix["required_elsewhere"])
+
     assumptions = fix.get("assumptions") or []
     unanswered = [q for q in fix.get("questions") or [] if q.get("answer") == "unknown"]
     if assumptions or unanswered:
@@ -260,7 +267,15 @@ def _fix_sections(result, fix, out):
         _alert(out, "This fix rests on facts the agent could not check.",
                "Verify each of these before approving:", items)
 
-    if (fix.get("self_check_passed") is False and not fix.get("suppression_attempt")
+    if review.is_edited(fix):
+        _alert(out, "Not re-checked.", review.NOT_RECHECKED_MEANS, colour="cyan")
+    elif fix.get("self_check_passed") is True:
+        _alert(out, "What this fix passed.", review.PASSED_MEANS, colour="cyan")
+
+    # An edit is neither passed nor failed: it was never scanned, and says
+    # so above.
+    if (fix.get("self_check_passed") is False and not review.is_edited(fix)
+            and not fix.get("suppression_attempt")
             and not fix.get("scan_errors") and not review.human_gates(fix)):
         if fix.get("cleared") is False:
             head = "The rescan still reports this finding: the fix did not clear it."
@@ -322,10 +337,12 @@ def decision(result, out):
     out.line(f"{DONE.get(action, action)} the fix for {result['rule']} at {result['location']}"
              f" ({result['finding_id']}).")
     if result.get("status"):
-        out.line(f"  Status  {review.STATUS_LABELS.get(result['status'], result['status'])}")
+        label = ("Approved, edited, not re-checked" if action == "edited" and result["status"] == "resolved"
+                 else review.STATUS_LABELS.get(result["status"], result["status"]))
+        out.line(f"  Status  {label}")
     if action == "edited":
-        out.wrap("The edit has not been through the scanner, so its self-check reads as not "
-                 "passed until the next scan.")
+        out.wrap("The edit has not been through the scanner, so it reads as not re-checked; the "
+                 "scan of the commit it lands in is its check.")
     reopened = result.get("reopened_dependents") or []
     if reopened:
         out.line()

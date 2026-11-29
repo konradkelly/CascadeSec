@@ -23,6 +23,7 @@ import {
   type UnmetPrerequisite,
 } from '../review/prerequisites'
 import { CDK_EXPLAINER, cdkSource, isCdk } from '../review/cdk'
+import { NOT_RECHECKED_MEANS, PASSED_MEANS, isEdited } from '../review/stage'
 import type { Finding, ReviewEvent } from '../types/finding'
 
 export function FindingDetailPage() {
@@ -202,7 +203,7 @@ export function FindingDetailPage() {
         </div>
         <div className="finding-header__badges">
           <SeverityBadge severity={finding.severity} />
-          <StatusBadge status={finding.status} />
+          <StatusBadge status={finding.status} proposedFix={finding.proposed_fix} />
           <SelfCheckBadge proposedFix={finding.proposed_fix} targetType={finding.target_type} />
         </div>
       </div>
@@ -225,10 +226,10 @@ export function FindingDetailPage() {
       {finding.no_longer_detected && (
         <div className="alert alert--info">
           <p>
-            <strong>The latest scan no longer reports this finding.</strong> Either the fix
-            landed, the code went away, or the rule stopped matching — the scanner cannot tell
-            which, so the finding is kept with its history rather than deleted. First absent{' '}
-            {new Date(finding.no_longer_detected).toLocaleString()}.
+            <strong>No longer detected.</strong> The latest scan does not report this finding.
+            Either the fix landed, the code went away, or the rule stopped matching — the scanner
+            cannot tell which, so the finding is kept with its history rather than deleted. First
+            absent {new Date(finding.no_longer_detected).toLocaleString()}.
           </p>
         </div>
       )}
@@ -438,12 +439,30 @@ export function FindingDetailPage() {
             </div>
           )}
 
+          {isEdited(finding.proposed_fix) && (
+            <div className="alert alert--info">
+              <p>
+                <strong>Not re-checked.</strong> {NOT_RECHECKED_MEANS}
+              </p>
+            </div>
+          )}
+
+          {finding.proposed_fix.self_check_passed === true && (
+            <div className="alert alert--info">
+              <p>
+                <strong>What this fix passed.</strong> {PASSED_MEANS}
+              </p>
+            </div>
+          )}
+
           {/* Shown when the scanner itself rejected the fix. A clean rescan
               held by a human gate is not that, and says so through the badge
               and the assumptions / deletion alerts instead -- but a fix can
               be held by a gate *and* have introduced a new finding, and then
-              the reviewer needs to see both. */}
+              the reviewer needs to see both. An edit is neither: it was
+              never scanned, and says so above. */}
           {finding.proposed_fix.self_check_passed === false &&
+            !isEdited(finding.proposed_fix) &&
             !finding.proposed_fix.suppression_attempt?.length &&
             !finding.proposed_fix.scan_errors?.length &&
             humanGates(finding.proposed_fix).length === 0 && (

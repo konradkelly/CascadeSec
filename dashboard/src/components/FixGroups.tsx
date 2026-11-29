@@ -153,7 +153,7 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
           {group.findings.map((finding) => (
             <tr key={finding.finding_id}>
               <td>
-                <StatusBadge status={finding.status} />
+                <StatusBadge status={finding.status} proposedFix={finding.proposed_fix} />
               </td>
               <td>
                 <Link
@@ -189,13 +189,14 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
               disabled={submitting || blocked === null}
               onClick={() => setConfirming(true)}
             >
-              Approve {approvable.length} verified fixes
+              Approve {approvable.length} self-checked fixes
             </button>
           ) : (
             <div className="fix-group__confirm">
               <p>
-                Open one of these diffs first: the scanner has verified each of the {approvable.length} on
-                its own file, and this records <strong>{approvable.length}</strong> separate approvals
+                Open one of these diffs first: each of the {approvable.length} passed its self-check on its
+                own file, which says the scanner no longer reports the finding, not that the fix is right.
+                This records <strong>{approvable.length}</strong> separate approvals
                 attributed to <strong>{actor ?? 'you'}</strong>. Fixes held for human review are not
                 included.
               </p>

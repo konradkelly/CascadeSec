@@ -1,4 +1,5 @@
 import { singleSourceTitle, singleSourceTool } from '../review/coverage'
+import { NOT_RECHECKED_MEANS, PASSED_MEANS, isEdited } from '../review/stage'
 import type { ProposedFix } from '../types/finding'
 
 interface SelfCheckBadgeProps {
@@ -62,8 +63,23 @@ function SelfCheckVerdict({ proposedFix }: { proposedFix?: ProposedFix | null })
     return <span className="badge badge--muted">No self-check</span>
   }
 
+  // Before the failure branches: an edit is recorded with the self-check
+  // reset to false and cleared=false, the same shape as a fix that missed
+  // its finding, and it was never scanned at all.
+  if (isEdited(proposedFix)) {
+    return (
+      <span className="badge badge--needs-human-only" title={NOT_RECHECKED_MEANS}>
+        Not re-checked
+      </span>
+    )
+  }
+
   if (proposedFix.self_check_passed) {
-    return <span className="badge badge--pass">Self-check passed</span>
+    return (
+      <span className="badge badge--pass" title={PASSED_MEANS}>
+        Self-check passed
+      </span>
+    )
   }
 
   const gates = humanGates(proposedFix)

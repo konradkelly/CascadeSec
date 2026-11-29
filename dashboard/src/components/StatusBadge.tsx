@@ -1,19 +1,22 @@
-import type { FindingStatus } from '../types/finding'
-
-const LABELS: Record<FindingStatus, string> = {
-  raw: 'Raw',
-  mapped: 'Mapped',
-  'fix-proposed': 'Fix proposed',
-  'needs-human-only': 'Needs human',
-  superseded: 'Superseded',
-  'not-drafted': 'Not drafted',
-  resolved: 'Resolved',
-}
+import { statusLabel } from '../review/stage'
+import type { FindingStatus, ProposedFix } from '../types/finding'
 
 interface StatusBadgeProps {
   status: FindingStatus
+  /** Optional: with it, an approved fix shows how far it has got
+   *  (committed, or edited and not re-checked); without it, the plain
+   *  label. */
+  proposedFix?: ProposedFix | null
 }
 
-export function StatusBadge({ status }: StatusBadgeProps) {
-  return <span className={`badge badge--${status}`}>{LABELS[status] ?? status}</span>
+export function StatusBadge({ status, proposedFix }: StatusBadgeProps) {
+  const committed = status === 'resolved' ? proposedFix?.committed : undefined
+  return (
+    <span
+      className={`badge badge--${status}`}
+      title={committed ? `Committed ${committed.sha} on ${new Date(committed.at).toLocaleString()}` : undefined}
+    >
+      {statusLabel({ status, proposed_fix: proposedFix })}
+    </span>
+  )
 }

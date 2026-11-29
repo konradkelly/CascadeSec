@@ -51,7 +51,7 @@ describe('FixGroups', () => {
     ])
 
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Approve 3 verified fixes' }))
+    await user.click(await screen.findByRole('button', { name: 'Approve 3 self-checked fixes' }))
     await user.click(screen.getByRole('button', { name: 'Confirm: approve 3' }))
 
     await waitFor(() => expect(onReviewed).toHaveBeenCalled())
@@ -76,7 +76,7 @@ describe('FixGroups', () => {
       }),
     ])
 
-    expect(await screen.findByRole('button', { name: 'Approve 2 verified fixes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Approve 2 self-checked fixes' })).toBeInTheDocument()
     expect(screen.getByText(/1 held for individual review/)).toBeInTheDocument()
   })
 
@@ -94,7 +94,7 @@ describe('FixGroups', () => {
       }),
     ])
 
-    expect(await screen.findByRole('button', { name: 'Approve 2 verified fixes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Approve 2 self-checked fixes' })).toBeInTheDocument()
     expect(screen.getByText('Waits on an earlier fix')).toBeInTheDocument()
   })
 
@@ -142,7 +142,7 @@ describe('FixGroups', () => {
     ])
 
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Approve 2 verified fixes' }))
+    await user.click(await screen.findByRole('button', { name: 'Approve 2 self-checked fixes' }))
     await user.click(screen.getByRole('button', { name: 'Confirm: approve 2' }))
 
     const outcome = await screen.findByText(/1 approved; 1 failed/)

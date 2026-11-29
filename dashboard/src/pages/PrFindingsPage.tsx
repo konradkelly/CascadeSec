@@ -6,6 +6,7 @@ import { FindingsTable } from '../components/FindingsTable'
 import { FixGroups } from '../components/FixGroups'
 import { UnmappedFindings } from '../components/UnmappedFindings'
 import { DRAFTED_STATUSES } from '../review/fixGroups'
+import { STATUS_LABELS } from '../review/stage'
 import { isUnmapped, mappedShare } from '../review/unmapped'
 import type { Finding, FindingStatus } from '../types/finding'
 
@@ -103,7 +104,7 @@ export function PrFindingsPage() {
                     onClick={() => setStatusFilter(statusFilter === status ? 'all' : status)}
                   >
                     <span className="summary-card__count">{statusCounts[status]}</span>
-                    <span className="summary-card__label">{status}</span>
+                    <span className="summary-card__label">{STATUS_LABELS[status]}</span>
                   </button>
                 ) : null,
             )}

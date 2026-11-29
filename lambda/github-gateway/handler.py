@@ -67,6 +67,14 @@ DRAFT_FIXES_ACTION = "draft_fixes"
 # The button that commits a Draft fixes run's offer (github-first-review-
 # spec §3). Must match webhook-receiver's COMMIT_FIXES_ACTION.
 COMMIT_FIXES_ACTION = "commit_fixes"
+# What a posted or offered fix has passed, said once in the summary. The
+# gates hold only what the model states, so a fix that stated nothing has
+# not shown it needs nothing (docs/completion.md phase 1 step 6). The
+# dashboard and the CLI say the same of a single fix.
+PASSED_MEANS = ("A fix is posted or offered only if its rescan cleared the finding and found "
+                "nothing new, and no gate held it. Such a fix stated no assumptions and no work "
+                "needed outside its file; the gates hold only what the model states, so none "
+                "stated is not the same as none needed.")
 # Set once write-back is deployed (terraform: var.github_writer_app_id):
 # before then there is no committer for a click to reach.
 COMMIT_FIXES_ENABLED = bool(os.environ.get("COMMIT_FIXES_ENABLED"))
@@ -727,7 +735,7 @@ def report(event):
                  "identifier": DRAFT_FIXES_ACTION}] if offer_fixes else [])
     if commit_button:
         # GitHub's limits: label 20 characters, description 40 (verify).
-        actions.append({"label": "Commit fixes", "description": "Commit the verified fixes listed below",
+        actions.append({"label": "Commit fixes", "description": "Commit the self-checked fixes below",
                         "identifier": COMMIT_FIXES_ACTION})
 
     batches = [annotations[i:i + ANNOTATIONS_PER_REQUEST]
@@ -927,11 +935,13 @@ def build_summary(*, state, findings, on_added, posted, held, remediate, offer_f
         for h in held:
             lines.append(f"- `{h['file']}`: fix not posted -- {h['reason']}")
         lines.append("")
+        if posted or offer:
+            lines += [PASSED_MEANS, ""]
         lines += offer_section(offer, button=commit_button)
     elif offer_fixes:
         lines += ["**Draft fixes** (above) drafts and self-checks a fix for each mapped finding "
                   "in the files this PR changes, redrafts any fix whose file has changed since "
-                  "it was drafted, and posts the ones that verify as suggestions. "
+                  "it was drafted, and posts the ones that pass as suggestions. "
                   "It makes model calls, so it waits to be asked.", ""]
 
     lines.append("Findings on added lines approximate \"introduced by this PR\": a change that "
@@ -1065,13 +1075,13 @@ def offer_section(offer, button=False):
     if not offer:
         return []
     if button:
-        lead = (f"**Commit fixes** (above) commits the verified fixes below to this branch as "
+        lead = (f"**Commit fixes** (above) commits the self-checked fixes below to this branch as "
                 f"one commit, {len(offer)} file(s), as the CascadeSec Fixes app. It needs write "
                 "access to the repository. Each file is checked against the branch again first, "
                 "and a file that has changed since is held. The suggestions above cover what "
-                "GitHub can show inline; this covers every verified file.")
+                "GitHub can show inline; this covers every file with a fix that passed.")
     else:
-        lead = (f"**Ready to commit:** the verified fixes below, {len(offer)} file(s), including "
+        lead = (f"**Ready to commit:** the self-checked fixes below, {len(offer)} file(s), including "
                 "any GitHub cannot show as a suggestion. Approve them in the dashboard to commit "
                 "them together.")
     lines = [lead, ""]
@@ -1129,10 +1139,11 @@ def post_suggestions(github, pr_id, execution_name, findings, visible, token):
         return posted, held
 
     comments = [c for p in posted for c in p["comments"]]
-    body = (f"{marker}\n**CascadeSec** drafted fixes for findings in this PR and verified each "
-            "file's fixes by re-scanning the corrected file. Suggestions in one file were "
-            "verified together: apply all of them (**Add suggestion to batch**, then commit) "
-            "or none.")
+    body = (f"{marker}\n**CascadeSec** drafted fixes for findings in this PR and self-checked "
+            "each file's fixes by re-scanning the corrected file. Suggestions in one file were "
+            "checked together: apply all of them (**Add suggestion to batch**, then commit) "
+            "or none. A clean rescan says the scanner no longer reports the finding, not that "
+            "the fix is right for your system.")
     try:
         _request("POST", f"/repos/{repo}/pulls/{number}/reviews", token, {
             "commit_id": github["head_sha"], "event": "COMMENT", "body": body, "comments": comments,
@@ -1308,7 +1319,10 @@ def report_commit(event):
     committed = [f for f in files if f.get("outcome") == "committed"]
 
     if status == "committed" and commit_sha:
-        title = f"Committed {len(committed)} file(s) of verified fixes"
+        # A click commits the offer, which holds only fixes that passed the
+        # self-check. "Self-checked", not "verified", as everywhere else on
+        # the check run: a clean rescan is not a correct fix (PASSED_MEANS).
+        title = f"Committed {len(committed)} file(s) of self-checked fixes"
         lines = [f"Committed in `{commit_sha[:7]}` by the CascadeSec Fixes app, after {login} "
                  "clicked **Commit fixes**. The scan of that commit is the fixes' check on the "
                  "branch."]
