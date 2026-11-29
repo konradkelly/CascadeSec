@@ -12,8 +12,9 @@ interface SelfCheckBadgeProps {
 
 /** Why a fix whose rescan came back clean is still not `fix-proposed`.
  *
- *  remediation-agent overrides a passing rescan for two human-review gates
- *  (a deleted resource, a declared assumption) and records the override as
+ *  remediation-agent overrides a passing rescan for human-review gates (a
+ *  deleted resource, a declared assumption, work required elsewhere, an
+ *  unanswered question) and records the override as
  *  self_check_passed=false with cleared=true and nothing new. That is a
  *  different thing from a fix the scanner rejected, and the two must not
  *  read the same: one has a verified diff waiting for a decision, the other
@@ -32,6 +33,7 @@ export function humanGates(proposedFix?: ProposedFix | null): string[] {
   const gates: string[] = []
   if (proposedFix.dropped_resources?.length) gates.push('deletes a resource')
   if (proposedFix.assumptions?.length) gates.push('rests on assumptions')
+  if (proposedFix.required_elsewhere?.length) gates.push('needs changes outside this file')
   if (proposedFix.questions?.some((q) => q.answer === 'unknown')) {
     gates.push('asked the repository something it could not answer')
   }

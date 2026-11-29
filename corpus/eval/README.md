@@ -831,10 +831,74 @@ follow-up the fix needs reads as advice instead, and lands in the rationale.
 - **ARM SQL auditing**: the rationale says audit logs reach nowhere until a
   diagnostic setting exists. It passed.
 
-Two of the 45, one of them reaching a reviewer as clean. A follow-up worth
-measuring before it is built: whether asking for post-apply dependencies
-explicitly, or a check of the rationale, would have held both without
-holding more of the right ones.
+Two of the 45, one of them reaching a reviewer as clean. The next section
+measures the follow-up: asking for these explicitly.
+
+### Work required elsewhere, 2026-11-26
+
+remediation-agent now asks for a third list beside `assumptions` and
+`questions`: `required_elsewhere`, work the fix needs that its file does not
+do. A fix with anything in it is held, as with an assumption. Both prompts,
+the Terraform-family one and CDK's, give the same two tests:
+- (a) the fix needs the change to work once applied, and this file does not
+  make it;
+- (b) without the change, applying the fix would break the running system
+  or leave the weakness in place, however clean the rescan.
+
+The examples are a role granted use of a new key and a destination for
+newly enabled logs. **A change whose absence stops the plan or deploy
+before it changes anything is excluded**, such as a new required parameter.
+That failure is loud and safe, and the first version, which gave "a value
+every deployment must now supply" as an example, held fixes the audit had
+judged correct.
+
+**Runs**, each on the 11-case subset plus the three cases behind the gap
+(`lambda-env-unencrypted`, `arm-sql-no-auditing`, `bicep-sql-no-auditing`),
+on the dev stack running branch `exp/prerequisites`. Remediation was on
+`claude-sonnet-5-5` and context-agent on `claude-opus-5`:
+
+| Version | Runs | Cost |
+|---|---|---|
+| first, with the parameter example | `fixexp-20261126-req-1` to `-3` | $2.34 |
+| narrowed, as merged | `fixexp-20261126-narrow-1` to `-3` | $2.48 |
+
+**The three gap fixes, held in 3 of 3 runs by both versions:**
+
+| Fix | Before | Narrowed version |
+|---|---|---|
+| ARM SQL auditing (KICS `e055285c`) | passed, wrong | held; the diagnostic setting listed in every run |
+| Lambda CMK (`CKV_AWS_173`) | held for an unrelated finding | held; the `kms:Decrypt` grant listed in every run, the only gate in two |
+| Bicep SQL auditing (`CKV_AZURE_23`) | held for an unrelated finding | held by this gate alone, in every run |
+
+**What it costs in right fixes.** On the 11 subset cases:
+
+| | Passed per run | Total, 3 runs |
+|---|---|---|
+| Before the field (`fixcmp-20261122-sonnet55`, `sub-2`, `sub-3`) | 7, 9, 8 | 24 |
+| First version | 8, 8, 8 | 24 |
+| Narrowed version | 10, 7, 11 | 28 |
+
+The totals sit within run-to-run spread, so the narrowed version is not
+shown to pass more. What changed is which fixes:
+- **The first version held 3 correct fixes.** The ARM RDP and Bicep SSH
+  fixes point an open rule at a new parameter with no default, and passed
+  in 2 and 1 of 3 runs before. Under the first version they passed in none,
+  because the model listed the parameter.
+- **The narrowed version gave them back.** They passed in 1 and 2 of 3.
+  The model still lists a parameter sometimes (8 entries over three runs,
+  down from 20), usually reasoning that a deployer could still pass `*`.
+  None of the 8 was the only reason a fix was held.
+
+**The rest of what it listed is real work:**
+- signing the deployment package, when a fix enforces code signing;
+- creating the Kubernetes Secret a fix now reads the password from;
+- a private endpoint, when a fix turns off a SQL server's public access.
+
+The one piece of advice, "rotate the Postgres password", came twice, each
+time beside the Secret to create, and so held nothing on its own.
+
+Not measured: what these lists do to the audit's held-and-wrong count, or
+to the full case set. Both need more runs than the $5 spent here.
 
 ## How the labels were produced, and what happened to them
 

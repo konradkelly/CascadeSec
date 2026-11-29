@@ -1127,6 +1127,56 @@ def test_no_assumptions_and_no_deletions_still_passes(
     assert written[":pf"]["self_check_passed"] is True
     assert written[":pf"]["dropped_resources"] == []
     assert written[":pf"]["assumptions"] == []
+    assert written[":pf"]["required_elsewhere"] == []
+
+
+@patch.object(handler, "_get_anthropic_client")
+@patch.object(handler, "lambda_client")
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_work_required_elsewhere_forces_human_review_despite_a_clean_rescan(
+    mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client
+):
+    """The Lambda CMK class of failure: the fix is complete in its file and
+    scans clean, but a role defined elsewhere must be granted the new key or
+    the function fails. Not an assumption, and held all the same."""
+    result, mock_table = _run_one_finding(
+        mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client,
+        {
+            "corrected_file_content": _read_fixture_tf("s3-bucket-encryption", "after"),
+            "rationale": "Added a default SSE configuration.",
+            "assumptions": [],
+            "required_elsewhere": ["Grant the readers' roles kms:Decrypt on the new key."],
+        },
+    )
+
+    assert result["fix_proposed_count"] == 0
+    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
+    assert written[":status"] == "needs-human-only"
+    assert written[":pf"]["self_check_passed"] is False
+    assert written[":pf"]["required_elsewhere"] == ["Grant the readers' roles kms:Decrypt on the new key."]
+    assert written[":pf"]["assumptions"] == []
+    assert written[":pf"]["cleared"] is True
+
+
+def test_the_prompt_asks_for_work_required_elsewhere():
+    prompt_schema = handler.REMEDIATION_OUTPUT_SCHEMA
+    assert "required_elsewhere" in prompt_schema["required"]
+
+
+def test_the_prompt_keeps_loud_deploy_failures_out_of_required_elsewhere():
+    """Given "a value every deployment must now supply" as an example, the
+    model listed every new no-default parameter, and held correct fixes
+    whose only gap stops the deploy before it changes anything."""
+    with patch.object(handler, "_get_anthropic_client") as mock_get_client:
+        mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
+            {"corrected_file_content": "x", "rationale": "r", "assumptions": []}
+        )
+        handler._call_remediation_agent(_mapped("CKV_AZURE_9", 42, "f1"), "x")
+
+    prompt = " ".join(_prompt_of(mock_get_client, 0).split())
+    assert "a value every deployment must now supply" not in prompt
+    assert "such as a required parameter or variable with no default" in prompt
 
 
 # ---------- unparseable-fix gate ----------

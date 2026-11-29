@@ -62,7 +62,7 @@ PRICES = {
 }
 PASSED, HELD, SUPERSEDED, NOT_DRAFTED = "passed", "held", "superseded", "not drafted"
 GATES = ("suppression", "scan error", "not cleared", "introduced a finding",
-         "deleted a resource", "assumption", "unanswered question")
+         "deleted a resource", "assumption", "unanswered question", "required elsewhere")
 TERRAFORM = ("terraform",)
 
 
@@ -99,6 +99,8 @@ def gates(fix):
         out.append("assumption")
     if any(q.get("answer") == "unknown" for q in fix.get("questions") or []):
         out.append("unanswered question")
+    if fix.get("required_elsewhere"):
+        out.append("required elsewhere")
     return out
 
 
@@ -134,6 +136,7 @@ def row(item):
         "applies_after": [a["finding_id"] for a in fix.get("applies_after") or []],
         "diff": fix.get("diff") or "", "rationale": fix.get("rationale") or "",
         "assumptions": list(fix.get("assumptions") or []),
+        "required_elsewhere": list(fix.get("required_elsewhere") or []),
     }
 
 

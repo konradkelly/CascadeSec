@@ -156,6 +156,10 @@ export function FindingDetailPage() {
   // questions record rather than being copied into assumptions. The alert
   // shows both, each as what it is.
   const assumptions = finding.proposed_fix?.assumptions ?? []
+  // Work, not claims: what has to be done outside this file before the fix
+  // does what it says. Its own alert, because the reviewer's job differs --
+  // an assumption is checked, this is scheduled.
+  const requiredElsewhere = finding.proposed_fix?.required_elsewhere ?? []
   const unanswered = (finding.proposed_fix?.questions ?? []).filter((q) => q.answer === 'unknown')
 
   return (
@@ -375,6 +379,21 @@ export function FindingDetailPage() {
                 </ul>
               </div>
             )}
+
+          {requiredElsewhere.length > 0 && (
+            <div className="alert alert--warn">
+              <p>
+                <strong>This fix needs changes outside this file.</strong> It applies cleanly
+                without them, and the rescan cannot see what is missing — but until they are
+                made, it breaks something or leaves the weakness in place:
+              </p>
+              <ul>
+                {requiredElsewhere.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {(assumptions.length > 0 || unanswered.length > 0) && (
             <div className="alert alert--warn">
