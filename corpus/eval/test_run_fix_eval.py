@@ -27,9 +27,17 @@ def test_outcomes():
 
 def test_gates_follow_the_handlers_order():
     fix = {"cleared": False, "self_check_new_findings": ["checkov:X"], "dropped_resources": ["a.b"],
-           "assumptions": ["a"], "questions": [{"answer": "unknown"}, {"answer": "no"}]}
+           "assumptions": ["a"], "questions": [{"answer": "unknown"}, {"answer": "no"}],
+           "required_elsewhere": ["grant the role kms:Decrypt"]}
     assert fe.gates(fix) == ["not cleared", "introduced a finding", "deleted a resource",
-                             "assumption", "unanswered question"]
+                             "assumption", "unanswered question", "required elsewhere"]
+
+
+def test_work_required_elsewhere_is_a_gate_and_kept_on_the_row():
+    # Records written before the field have no key, and trip nothing.
+    assert fe.gates({"cleared": True}) == []
+    r = fe.row(item(required_elsewhere=["grant the role kms:Decrypt"]))
+    assert r["held_by"] == "required elsewhere" and r["required_elsewhere"] == ["grant the role kms:Decrypt"]
 
 
 def test_suppression_and_scan_errors_skip_the_rescan_verdict():

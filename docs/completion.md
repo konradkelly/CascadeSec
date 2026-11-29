@@ -80,7 +80,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,701, counted by collection on 2026-11-26 | 1,589 Python (Lambdas 926, CLI 227, corpus 310, the mapping and fix evals' scoring 29 and 12, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 100, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,707, counted by collection on 2026-11-28 | 1,595 Python (Lambdas 931, CLI 227, corpus 310, the mapping and fix evals' scoring 29 and 13, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 100, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -329,6 +329,13 @@ the specs finds no claim that the deployed system contradicts.
    one of them passed. A bug in every diff of a file with no final newline
    was found and fixed (`#90`). Not done: a schema check for Kubernetes,
    and the pinned repositories beyond the sample.
+
+   **The gap, closed 2026-11-26 to 28** for $4.82: a `required_elsewhere`
+   list, a gate on it, and a definition that excludes changes whose absence
+   stops the deploy. In six runs, it held all three of the gap's fixes in
+   every run, and the subset's correct fixes still passed about as often
+   as before. Recorded in `corpus/eval/README.md` § Work required
+   elsewhere.
 3. **Fix acceptance on real pull requests** (iacposture-spec §7 item 3).
    Computed from review events: approved unedited, edited, rejected.
    Reported with its *n*, and with the plain fact that the testbed's pull

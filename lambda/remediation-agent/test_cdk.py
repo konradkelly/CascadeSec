@@ -109,11 +109,13 @@ class World:
     def create(self, **kw):
         self.prompts.append(kw["messages"][0]["content"])
         draft = self.drafts.pop(0)
-        # A draft is its file's content, or a dict with assumptions too.
-        content, assumptions = (draft["content"], draft["assumptions"]) if isinstance(draft, dict) else (draft, [])
+        # A draft is its file's content, or a dict with assumptions or
+        # required_elsewhere too.
+        draft = draft if isinstance(draft, dict) else {"content": draft}
         return SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps({
-            "corrected_file_content": content, "rationale": getattr(self, "create_rationale", "fixed"),
-            "assumptions": assumptions, "questions": []}))])
+            "corrected_file_content": draft["content"], "rationale": getattr(self, "create_rationale", "fixed"),
+            "assumptions": draft.get("assumptions", []), "questions": [],
+            "required_elsewhere": draft.get("required_elsewhere", [])}))])
 
     def __enter__(self):
         dynamodb = SimpleNamespace(Table=lambda name: self.table)
@@ -254,6 +256,36 @@ def test_a_construct_the_fix_removed_holds_it_for_review():
     assert world.status(B1) == "needs-human-only" and fix["dropped_resources"] == [DATA]
     # The rescan did clear it, so the finding it took with it is superseded.
     assert world.status(B2) == "superseded"
+
+
+def test_work_required_elsewhere_holds_a_cdk_fix_too():
+    """The CDK prompt carries the same definition, and its gate reads the
+    same field: a clean re-synth does not make a key usable by the role
+    that has to read through it."""
+    needs = ["Grant the role that reads Data kms:Decrypt on the new key."]
+    world = World(items()[:2], drafts=[{"content": "fixed", "required_elsewhere": needs}],
+                  scans=[(scanned(), [DATA, LOGS])])
+    with world:
+        out = handler.handler(first_event(), None)
+        handler.handler(resumed(out), None)
+    fix = world.table.items[f"FINDING#{B1}"]["proposed_fix"]
+    assert world.status(B1) == "needs-human-only"
+    assert fix["self_check_passed"] is False and fix["required_elsewhere"] == needs
+    assert "such as a required parameter or variable with no default" in " ".join(world.prompts[0].split())
+
+
+def test_a_draft_saved_before_required_elsewhere_still_decides():
+    """A CDK draft waits in S3 for its re-synth. One saved by the previous
+    version has no required_elsewhere key, and must not fail the resume."""
+    world = World(items()[:2], drafts=["fixed"], scans=[(scanned(), [DATA, LOGS])])
+    with world:
+        out = handler.handler(first_event(), None)
+        key = f"fixes/{PR}/{B1}/pending.json"
+        saved = json.loads(world.s3.objects[key])
+        del saved["required_elsewhere"]
+        world.s3.objects[key] = json.dumps(saved).encode()
+        handler.handler(resumed(out), None)
+    assert world.status(B1) == "fix-proposed"
 
 
 @pytest.mark.parametrize("status,reason", [("failed", "the app exited 1"), ("error", "States.Timeout")])

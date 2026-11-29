@@ -102,6 +102,13 @@ export interface ProposedFix {
    *  claims, worded as claims. Non-empty forces human review, as does an
    *  'unknown' in `questions`. */
   assumptions?: string[]
+  /** Work the fix needs and this file does not do -- a grant on a role
+   *  defined elsewhere, a destination for logs it turns on -- without which
+   *  it applies cleanly and then breaks something or leaves the weakness in
+   *  place. Not a claim like `assumptions`: something nobody has done yet.
+   *  Non-empty forces human review. Absent on records written before the
+   *  field existed. */
+  required_elsewhere?: string[]
   /** What the draft asked about the repository and what it was told, with
    *  citations. Absent on records written before context-agent existed;
    *  empty when the draft had nothing to ask. */

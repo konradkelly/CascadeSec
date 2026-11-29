@@ -25,12 +25,22 @@ describe('humanGates', () => {
     expect(humanGates({ ...HELD, questions: [unknownQ] })).toEqual([
       'asked the repository something it could not answer',
     ])
+    // Held by this alone, the fix showed no reason before the gate was named.
+    expect(
+      humanGates({ ...HELD, required_elsewhere: ['Grant role/lambda kms:Decrypt on the new key.'] }),
+    ).toEqual(['needs changes outside this file'])
   })
 
   it('lists every gate when more than one applies', () => {
     expect(
-      humanGates({ ...HELD, dropped_resources: ['x'], assumptions: ['y'], questions: [unknownQ] }),
-    ).toHaveLength(3)
+      humanGates({
+        ...HELD,
+        dropped_resources: ['x'],
+        assumptions: ['y'],
+        required_elsewhere: ['z'],
+        questions: [unknownQ],
+      }),
+    ).toHaveLength(4)
   })
 
   it('is empty for a fix the scanner actually rejected', () => {
