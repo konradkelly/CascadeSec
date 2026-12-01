@@ -900,6 +900,66 @@ time beside the Secret to create, and so held nothing on its own.
 Not measured: what these lists do to the audit's held-and-wrong count, or
 to the full case set. Both need more runs than the $5 spent here.
 
+## The regression subset
+
+`docs/completion.md` phase 2 step 4. Before merging any change to a prompt,
+a model id, the corpus or a gate, run the subset against the dev stack
+deployed from that branch, and paste what it prints into the pull request:
+
+```
+python corpus/eval/run_regression.py                         # 3 runs, then the comparison
+python corpus/eval/run_regression.py --score ID ID ID        # runs already made; spends nothing
+python corpus/eval/run_regression.py ... --save              # make this the last; commit it with the change
+```
+
+**The cases** are the 11 in `regression_subset.json`, which every model
+and gate comparison since 2026-11-21 has used: all six languages, and
+the judgement calls a gate has to hold (open SSH and RDP, full admin, a
+wildcard role, a literal secret). Each run is `scripts/scan.py` on a copy
+of them with a fresh pr_id, so nothing carries over from an earlier run.
+On Sonnet 5.5 a run costs $0.60 to $0.80 and takes about 3 minutes.
+Scoring takes 5 to 10 minutes more, mostly `terraform validate`
+(`--no-validate` skips it).
+
+**What a run records** is phase 2's own measures, on these cases:
+passed, held, superseded and not drafted; cleared cleanly; each gate
+tripped; fixes that fail `terraform validate`; each labelled finding
+mapped right or not; faithful citations; cost and minutes. For each
+finding (file, rule, resource) it also records the outcome in every run.
+
+**How a run is compared with the last.** `regression_last.json` holds the
+last result, with the date, commit and models it ran on. Each measure is
+printed for both, run by run. Then come the findings whose number of
+passes changed, then a list headed "Look at". A fix's draft varies from
+run to run: with nothing changed, the 2026-11-22 runs passed 7, 9 and 8.
+So a total inside the last's range is not a change. The list holds what
+falls outside it, or should never happen:
+- a labelled finding not mapped right, or fewer faithful citations than
+  the last's worst run;
+- a suppression or a deleted resource, or a fix failing `terraform
+  validate`, where the last had none;
+- more passes, or fewer, than the last's range, or more holds for an
+  introduced finding or more findings left undrafted;
+- a finding that passed in every last run and in none now, or the other
+  way round, which may mean a gate loosened;
+- a finding only one side has, which usually means the scanner changed;
+- cost up by half.
+
+A flag means reading those fixes' diffs on the dashboard (`/prs/<pr_id>`),
+not that the change is wrong. More passes can be a gate failing to hold
+what it should. A change that is kept is merged with a new last
+(`--save`), so the next change is compared with it.
+
+**The committed last** is `fixexp-20261126-narrow-1` to `-3`, the
+`required_elsewhere` gate as `#92` merged it, scored on the 11 cases (those
+runs had three more). Their context-agent cost is read by time window, so
+it includes the other three cases and is marked `~`. Against the 2026-11-22
+runs, the command flags only the total passed, 10, 7 and 11 against 7, 9
+and 8. That is the change § Work required elsewhere read as run-to-run
+spread. Those runs predate `#95`, which put checkov's severities into
+remediation's prompt and draft order. The first run on the deployed stack
+measures that change, after the fact, and replaces the last.
+
 ## How the labels were produced, and what happened to them
 
 This section exists so the number above is not circular.

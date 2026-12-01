@@ -1,0 +1,326 @@
+{
+ "subset": [
+  "arm-nsg-rdp-from-anywhere",
+  "bicep-nsg-ssh-from-anywhere",
+  "cfn-sg-open-ingress",
+  "iam-policy-document-full-admin",
+  "k8s-literal-secret-in-env",
+  "k8s-privileged-container",
+  "k8s-rbac-wildcard-role",
+  "kms-no-rotation",
+  "opentofu-encryption-block",
+  "rds-literal-password",
+  "sg-ssh-from-anywhere"
+ ],
+ "made": {
+  "date": "2026-11-26",
+  "commit": "0d66180, merged as 227f94f (#92)",
+  "note": "The last subset runs before this file existed: the dev stack on branch exp/prerequisites, the required_elsewhere gate as #92 merged it, with three more cases (lambda-env-unencrypted, arm-sql-no-auditing, bicep-sql-no-auditing) left out of the scores. Before #95, so checkov findings had no severity.",
+  "pr_ids": [
+   "fixexp-20261126-narrow-1",
+   "fixexp-20261126-narrow-2",
+   "fixexp-20261126-narrow-3"
+  ],
+  "remediation_models": [
+   "claude-sonnet-5-5"
+  ],
+  "context_models": [
+   "claude-opus-5"
+  ]
+ },
+ "runs": [
+  {
+   "pr_id": "fixexp-20261126-narrow-1",
+   "fixes": {
+    "passed": 10,
+    "held": 8,
+    "superseded": 16,
+    "not drafted": 0,
+    "drafted": 18,
+    "cleared_cleanly": 15,
+    "gate_counts": {
+     "not cleared": 2,
+     "assumption": 8,
+     "required elsewhere": 4,
+     "introduced a finding": 1,
+     "unanswered question": 3
+    },
+    "held_by": {
+     "not cleared": 2,
+     "assumption": 5,
+     "introduced a finding": 1
+    },
+    "validity": {
+     "True": 9,
+     "not checked": 9
+    }
+   },
+   "mapping": {
+    "outcomes": {
+     "right": 20
+    },
+    "labelled": 20,
+    "citations": 34,
+    "citations_faithful": 34
+   },
+   "cost": {
+    "dollars": 0.55,
+    "minutes": 4.6,
+    "context_exact": false
+   }
+  },
+  {
+   "pr_id": "fixexp-20261126-narrow-2",
+   "fixes": {
+    "passed": 7,
+    "held": 13,
+    "superseded": 14,
+    "not drafted": 0,
+    "drafted": 20,
+    "cleared_cleanly": 16,
+    "gate_counts": {
+     "not cleared": 1,
+     "required elsewhere": 6,
+     "assumption": 11,
+     "introduced a finding": 3,
+     "unanswered question": 5
+    },
+    "held_by": {
+     "not cleared": 1,
+     "assumption": 9,
+     "introduced a finding": 3
+    },
+    "validity": {
+     "True": 9,
+     "not checked": 11
+    }
+   },
+   "mapping": {
+    "outcomes": {
+     "right": 20
+    },
+    "labelled": 20,
+    "citations": 34,
+    "citations_faithful": 34
+   },
+   "cost": {
+    "dollars": 0.73,
+    "minutes": 4.3,
+    "context_exact": false
+   }
+  },
+  {
+   "pr_id": "fixexp-20261126-narrow-3",
+   "fixes": {
+    "passed": 11,
+    "held": 8,
+    "superseded": 15,
+    "not drafted": 0,
+    "drafted": 19,
+    "cleared_cleanly": 16,
+    "gate_counts": {
+     "not cleared": 2,
+     "assumption": 5,
+     "unanswered question": 3,
+     "required elsewhere": 2,
+     "introduced a finding": 1
+    },
+    "held_by": {
+     "not cleared": 2,
+     "assumption": 5,
+     "introduced a finding": 1
+    },
+    "validity": {
+     "True": 9,
+     "no change": 1,
+     "not checked": 9
+    }
+   },
+   "mapping": {
+    "outcomes": {
+     "right": 20
+    },
+    "labelled": 20,
+    "citations": 34,
+    "citations_faithful": 34
+   },
+   "cost": {
+    "dollars": 0.66,
+    "minutes": 4.0,
+    "context_exact": false
+   }
+  }
+ ],
+ "findings": {
+  "arm-nsg-rdp-from-anywhere/azuredeploy.json checkov:CKV_AZURE_9 Microsoft.Network/networkSecurityGroups.nsg-eval-rdp": [
+   "held",
+   "held",
+   "passed"
+  ],
+  "arm-nsg-rdp-from-anywhere/azuredeploy.json kics:59cb3da7-f206-4ae6-b827-7abf0a9cab9d nsg-eval-rdp": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "bicep-nsg-ssh-from-anywhere/main.bicep checkov:CKV_AZURE_10 Microsoft.Network/networkSecurityGroups.nsg": [
+   "passed",
+   "held",
+   "passed"
+  ],
+  "bicep-nsg-ssh-from-anywhere/main.bicep kics:2ade1579-4b2c-4590-bebb-f99bf597f612 nsg-eval-ssh": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml checkov:CKV_AWS_24 AWS::EC2::SecurityGroup.AdminGroup": [
+   "held",
+   "held",
+   "passed"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:4a1e6b34-1008-4e61-a5f2-1f7c276f8d14 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:6e856af2-62d7-4ba2-adc1-73b62cef9cc1 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml trivy:AWS-0104 AdminGroup": [
+   "held",
+   "held",
+   "held"
+  ],
+  "cfn-sg-open-ingress/template.yaml trivy:AWS-0107 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_1 aws_iam_policy_document.admin": [
+   "held",
+   "held",
+   "held"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_109 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_110 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_111 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_356 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "held"
+  ],
+  "k8s-literal-secret-in-env/manifest.yaml trivy:IACP-0002": [
+   "held",
+   "held",
+   "held"
+  ],
+  "k8s-privileged-container/manifest.yaml checkov:CKV_K8S_16 Deployment.app.privileged": [
+   "held",
+   "held",
+   "held"
+  ],
+  "k8s-privileged-container/manifest.yaml checkov:CKV_K8S_20 Deployment.app.privileged": [
+   "passed",
+   "held",
+   "passed"
+  ],
+  "k8s-privileged-container/manifest.yaml trivy:KSV-0001": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "k8s-privileged-container/manifest.yaml trivy:KSV-0017": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "k8s-rbac-wildcard-role/manifest.yaml checkov:CKV_K8S_157 Role.app.everything": [
+   "held",
+   "held",
+   "held"
+  ],
+  "k8s-rbac-wildcard-role/manifest.yaml checkov:CKV_K8S_158 Role.app.everything": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "k8s-rbac-wildcard-role/manifest.yaml checkov:CKV_K8S_49 Role.app.everything": [
+   "superseded",
+   "held",
+   "superseded"
+  ],
+  "k8s-rbac-wildcard-role/manifest.yaml trivy:KSV-0044": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "k8s-rbac-wildcard-role/manifest.yaml trivy:KSV-0112": [
+   "superseded",
+   "held",
+   "superseded"
+  ],
+  "kms-no-rotation/main.tf checkov:CKV2_AWS_64 aws_kms_key.static": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "kms-no-rotation/main.tf checkov:CKV_AWS_7 aws_kms_key.static": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "kms-no-rotation/main.tf trivy:AWS-0065 aws_kms_key.static": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "opentofu-encryption-block/main.tofu trivy:AWS-0096 aws_sqs_queue.tofu": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_129 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_157 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_226 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "rds-literal-password/main.tf trivy:AWS-0077 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "sg-ssh-from-anywhere/main.tf checkov:CKV_AWS_24 aws_security_group.ssh": [
+   "held",
+   "held",
+   "held"
+  ],
+  "sg-ssh-from-anywhere/main.tf trivy:AWS-0107 aws_security_group.ssh": [
+   "passed",
+   "held",
+   "held"
+  ]
+ }
+}
