@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,748, counted by collection on 2026-11-30 | 1,624 Python (Lambdas 939, CLI 245, corpus 313, the mapping and fix evals' scoring 29 and 13, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,756, counted by collection on 2026-12-01 | 1,632 Python (Lambdas 939, CLI 245, corpus 313, the mapping, fix and regression evals' scoring 29, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -285,10 +285,10 @@ second and not last.
    hook leave them out, `--unrated count` includes them (cli-spec §5, D12).
    A severity for Checkov's rules removes most of the choice: step 8.
 
-   **Built 2026-11-30**, not yet deployed: `--unrated` in `scan` and the
+   **Done 2026-11-30** (`#95`, with step 8): `--unrated` in `scan` and the
    hook, the verdict saying what it left out or counted, cli-spec §5 and
    the CLI README, and "Report-only" in every scan summary. The Docker hook
-   gets the option with the next hook image.
+   has the option from hook image `d502a019` (`#96`).
 8. **A severity for Checkov's rules** (C16). Konrad asked for it once step
    7's count showed the trade-off came from checkov rating nothing: its
    ratings come from Prisma Cloud's API, never offline.
@@ -312,7 +312,10 @@ second and not last.
    runs 1,243 checks, so 1,018 stay unrated until phase 4 step 6, and
    `--unrated` decides about them meanwhile.
    Done when merged, the scanner image published and pinned, deployed, and
-   `scripts/drift.py` clean.
+   `scripts/drift.py` clean. **Done 2026-11-30:** `#95` merged as
+   `09e9e10`, the scanner image `f8717ff8` and hook image `d502a019`
+   published from it and pinned by `#96`, deployed with the dashboard, and
+   `scripts/drift.py` reported no drift.
 
 **Phase 1 is done when** steps 1 to 8 are, and a reader of the README and
 the specs, or of what the product says about a finding or a scan, finds no
@@ -480,6 +483,19 @@ claim that the deployed system contradicts.
    is compared with the last. Once mapping is a lookup (step 5), mapping's
    half of the subset is `run_mapping_eval.py` with no `--pr-id`, which
    needs no AWS.
+
+   **Built 2026-12-01.** The 11 cases, recovered from the stored runs, are
+   in `corpus/eval/regression_subset.json`. `corpus/eval/run_regression.py`
+   runs them three times through `scripts/scan.py`, scores each run with
+   the two evals' own definitions, compares the result with
+   `regression_last.json` and lists what to read. Scoring the stored
+   2026-11-22 runs gave the figures the eval README records for them (7,
+   9 and 8 passed, $0.59 to $0.82). The committed last is the 2026-11-26
+   runs of the `required_elsewhere` gate as merged, scored on the 11
+   cases. `#95` changed what remediation reads, since a checkov finding's
+   severity is in its prompt and orders its drafts, and it merged without
+   a subset run. The first run on the deployed stack is that check, made
+   late, and becomes the last.
 5. **Mapping as a lookup** (C10, C11). Step 1 found that mapping-agent's
    pick never decides anything: since `123b79f` the corpus offers each rule
    only controls that are right for every finding it raises, so all the
