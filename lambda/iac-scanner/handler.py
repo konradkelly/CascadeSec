@@ -1434,6 +1434,33 @@ def _checkov_reports(report):
     return [report]
 
 
+# A severity for the checkov rules corpus/checkov_severity.json lists (the
+# ones seen to fire; the rest stay UNKNOWN, completion phase 4 step 6), because
+# checkov rates none of its findings offline: its ratings come from Prisma
+# Cloud's API at run time. The image bakes the corpus in at /opt/corpus; a
+# checkout reads its own (the tests). Loaded once per container.
+_checkov_severity = None
+
+
+def _checkov_ratings():
+    global _checkov_severity
+    if _checkov_severity is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        for corpus_dir in (os.environ.get("CASCADESEC_CORPUS_DIR"), "/opt/corpus",
+                           os.path.join(here, "..", "..", "corpus")):
+            path = os.path.join(corpus_dir, "checkov_severity.json") if corpus_dir else None
+            if path and os.path.isfile(path):
+                with open(path, encoding="utf-8") as fh:
+                    _checkov_severity = {rule: r["severity"] for rule, r in json.load(fh)["ratings"].items()}
+                break
+        else:
+            # Said, and not fatal: every finding still scans, and UNKNOWN is
+            # the honest severity for one nobody rated.
+            logger.error("no checkov_severity.json in the corpus; checkov findings stay UNKNOWN")
+            _checkov_severity = {}
+    return _checkov_severity
+
+
 def _normalize_checkov(report, pr_id, classifications=None):
     now = datetime.now(timezone.utc).isoformat()
     findings = []
@@ -1445,13 +1472,19 @@ def _normalize_checkov(report, pr_id, classifications=None):
         for c in ((r.get("results") or {}).get("failed_checks") or []):
             # checkov reports paths root-relative to the scanned dir (/main.tf).
             file_path = c.get("file_path", "").lstrip("/")
+            rule_id = c.get("check_id", "unknown")
+            # checkov's own rating wins if it ever gives one; ours fills the
+            # gap and says so, so no screen passes it off as checkov's.
+            tool_severity = (c.get("severity") or "").upper()
+            rated = None if tool_severity else _checkov_ratings().get(rule_id)
             findings.append(_build_finding(
                 pr_id=pr_id,
                 source="checkov",
-                rule_id=c.get("check_id", "unknown"),
+                rule_id=rule_id,
                 file_path=file_path,
                 line_range=list(c.get("file_line_range") or [None, None]),
-                severity=(c.get("severity") or "UNKNOWN").upper(),
+                severity=tool_severity or rated or "UNKNOWN",
+                severity_source="cascadesec" if rated else None,
                 # "secrets" names a discipline, not a target, so the target
                 # comes from the file -- a password in a .tfvars is a secret
                 # found in Terraform.
@@ -1471,7 +1504,8 @@ def _normalize_checkov(report, pr_id, classifications=None):
 
 
 def _build_finding(pr_id, source, rule_id, file_path, line_range, severity,
-                   target_type, finding_class, now, resource="", title="", description=""):
+                   target_type, finding_class, now, resource="", title="", description="",
+                   severity_source=None):
     # Deterministic id, so re-scanning the same PR recognises a finding it has
     # seen before rather than accumulating duplicates. Because the id hashes
     # the location as well as the rule, an id that fires again is the same
@@ -1512,6 +1546,9 @@ def _build_finding(pr_id, source, rule_id, file_path, line_range, severity,
         "proposed_fix": None,
         "created_at": now,
         "updated_at": now,
+        # Present only when the severity is CascadeSec's rating, not the
+        # tool's (corpus/checkov_severity.json).
+        **({"severity_source": severity_source} if severity_source else {}),
     }
 
 
@@ -1582,11 +1619,15 @@ def _write_findings(pr_id, findings, scanned_cdk_dirs=None):
         origin = "origin = :origin, " if "origin" in finding else ""
         # The tool's, like title: refreshed by every scan, never a person's.
         fingerprint = "fingerprint = :fingerprint, " if finding.get("fingerprint") else ""
+        # Scanner-owned like severity, which it qualifies: set with our
+        # rating, removed when the severity is the tool's again.
+        rated = "severity_source = :severity_source, " if finding.get("severity_source") else ""
+        unrated = "" if rated else ", severity_source"
         table.update_item(
             Key={"pk": finding["pk"], "sk": finding["sk"]},
             UpdateExpression=(
                 "SET finding_id = :finding_id, target_type = :target_type, "
-                + origin + fingerprint +
+                + origin + fingerprint + rated +
                 "finding_class = :finding_class, "
                 "#source = :source, rule_id = :rule_id, #file = :file, "
                 "line_range = :line_range, severity = :severity, "
@@ -1600,7 +1641,7 @@ def _write_findings(pr_id, findings, scanned_cdk_dirs=None):
                 # the field target_type and finding_class replaced on
                 # 2026-09-16; dropping it here is what migrates a record the
                 # first time it is re-scanned.
-                "REMOVE no_longer_detected, iac_type"
+                "REMOVE no_longer_detected, iac_type" + unrated
             ),
             ExpressionAttributeNames={
                 "#source": "source", "#file": "file", "#status": "status",
@@ -1624,6 +1665,7 @@ def _write_findings(pr_id, findings, scanned_cdk_dirs=None):
                 ":null": None,
                 **({":origin": finding["origin"]} if "origin" in finding else {}),
                 **({":fingerprint": finding["fingerprint"]} if finding.get("fingerprint") else {}),
+                **({":severity_source": finding["severity_source"]} if rated else {}),
             },
         )
 

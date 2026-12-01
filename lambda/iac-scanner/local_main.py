@@ -73,7 +73,7 @@ APP_REASONS = {
 # review item, and none of them is true of a scan that stored nothing.
 FINDING_FIELDS = ("finding_id", "fingerprint", "source", "rule_id", "title", "description",
                   "severity", "file", "line_range", "resource", "target_type", "finding_class",
-                  "origin")
+                  "origin", "severity_source")
 
 
 # ---------- what a remote scan would make of each finding ----------

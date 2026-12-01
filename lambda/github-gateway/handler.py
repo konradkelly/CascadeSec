@@ -67,6 +67,13 @@ DRAFT_FIXES_ACTION = "draft_fixes"
 # The button that commits a Draft fixes run's offer (github-first-review-
 # spec §3). Must match webhook-receiver's COMMIT_FIXES_ACTION.
 COMMIT_FIXES_ACTION = "commit_fixes"
+# Said in every scan summary, because the neutral conclusion alone reads as
+# "nothing wrong" (docs/completion.md phase 1 step 7). _complete is what
+# makes it true.
+REPORT_ONLY = ("**Report-only:** this check concludes neutral whatever it finds, so it never "
+               "blocks a merge. A check that blocks should wait for a measured rate of fixes "
+               "reviewers accept (ci-integration-spec D1). To block on findings, run "
+               "`cascadesec scan` or the pre-commit hook, which fail on `--fail-on` (default high).")
 # What a posted or offered fix has passed, said once in the summary. The
 # gates hold only what the model states, so a fix that stated nothing has
 # not shown it needs nothing (docs/completion.md phase 1 step 6). The
@@ -878,15 +885,21 @@ def annotation(finding):
     if finding.get("target_type") == "cdk":
         message += (f"\n\nFound in {finding['file']}, the template CDK synthesized from this line. "
                     "A fix is drafted here, in the source, and checked by synthesizing the app again.")
+    # checkov rates none of its findings; the scanner rates the rules
+    # corpus/checkov_severity.json lists, and the annotation says whose rating it is.
+    rated = finding.get("severity_source") == "cascadesec"
+    if rated:
+        message += (f"\n\nSeverity {severity.lower()} is CascadeSec's rating: checkov rates none of "
+                    "its findings, so this rule's severity comes from corpus/checkov_severity.json.")
     return {
         "path": path,
         "start_line": start,
         "end_line": end,
         "annotation_level": ANNOTATION_LEVEL.get(severity, "notice"),
-        # checkov reports no severity; "(unknown)" on half the annotations
-        # said nothing a reader could use.
+        # A checkov rule nobody rated has no severity; "(unknown)" on an
+        # annotation said nothing a reader could use.
         "title": (finding["rule_id"] if severity == "UNKNOWN"
-                  else f"{finding['rule_id']} ({severity.lower()})")[:255],
+                  else f"{finding['rule_id']} ({severity.lower()}{', rated by CascadeSec' if rated else ''})")[:255],
         "message": message[:60000],
     }
 
@@ -898,6 +911,8 @@ def build_summary(*, state, findings, on_added, posted, held, remediate, offer_f
         f"**{len(on_added)}** finding(s) on lines this PR adds, of **{len(findings)}** "
         f"in the repository at `{github['head_sha'][:7]}` "
         f"({state['fetch'].get('kept_count', 0)} IaC file(s) scanned).",
+        "",
+        REPORT_ONLY,
         "",
     ]
     by_severity = {}

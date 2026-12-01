@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,727, counted by collection on 2026-11-29 | 1,605 Python (Lambdas 932, CLI 236, corpus 310, the mapping and fix evals' scoring 29 and 13, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 110, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,748, counted by collection on 2026-11-30 | 1,624 Python (Lambdas 939, CLI 245, corpus 313, the mapping and fix evals' scoring 29 and 13, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -242,7 +242,9 @@ second and not last.
    "verified", and the dashboard. Done when the dashboard, the CLI and the
    check run say these, deployed, with `scripts/drift.py` clean.
 
-   **Built 2026-11-29**, not yet deployed. Building it found two places
+   **Done 2026-11-29** (`#94`): deployed the same day, github-gateway and
+   the dashboard, and `scripts/drift.py` reported none. Building it found
+   two places
    that said worse than "Resolved":
    - an edit was shown as "Self-check failed, original issue not cleared",
      with the dashboard and the CLI both telling the reviewer not to apply
@@ -268,7 +270,51 @@ second and not last.
    what each would fail on over the eval cases and the pinned repositories,
    which needs no model.
 
-**Phase 1 is done when** steps 1 to 7 are, and a reader of the README and
+   **Counted 2026-11-30**, with the CLI over the eval cases and the seven
+   pinned repositories: 3,153 findings, 312 critical or high, and 1,696
+   with no severity, every one Checkov's. Counting those fails no target
+   that does not already fail. What it changes is a push: of them, 268
+   share a resource with a critical or high finding and 518 sit in files
+   with none (a first count put two KICS INFO findings among them, which
+   are rated). Those 518 are mostly Kubernetes hygiene
+   (default namespace 127 times, image digests and pull policies), which
+   `high` lets through when Trivy rates it, and a few that should block,
+   such as IAM privilege escalation and `*` actions. Neither default is
+   right, so the default stays the one that does not block on hygiene, and
+   says what it leaves out. **C13 settled** by Konrad: both `scan` and the
+   hook leave them out, `--unrated count` includes them (cli-spec §5, D12).
+   A severity for Checkov's rules removes most of the choice: step 8.
+
+   **Built 2026-11-30**, not yet deployed: `--unrated` in `scan` and the
+   hook, the verdict saying what it left out or counted, cli-spec §5 and
+   the CLI README, and "Report-only" in every scan summary. The Docker hook
+   gets the option with the next hook image.
+8. **A severity for Checkov's rules** (C16). Konrad asked for it once step
+   7's count showed the trade-off came from checkov rating nothing: its
+   ratings come from Prisma Cloud's API, never offline.
+   `corpus/checkov_severity.json` rates the 225 checkov rules the corpus
+   knows or that fired on the eval cases or the pinned repositories. 117
+   take the rating Trivy or KICS gives the same check, so the gate treats
+   the same thing alike whichever tool reports it; 108 follow the rubric
+   written in the file. Claude drafted each with a one-line reason, and
+   Konrad reviews every one on `#95` before it merges. The scanner applies
+   the rating and records `severity_source: "cascadesec"`. The dashboard's
+   badge, the CLI's `*` and the check run's annotations each say the
+   rating is CascadeSec's. `corpus/test_corpus.py` fails on a corpus rule
+   with no rating and on a borrowed rating that differs from the one it
+   cites.
+
+   **Checked 2026-11-30** with the scanner image built locally from the
+   branch, over the same targets: all 1,696 checkov findings rated, none
+   left unrated, and critical or high went from 312 to 630. No target
+   changes outcome; on a push, a checkov finding rated critical or high
+   now blocks. Those are the rules seen to fire: the scanner's Checkov
+   runs 1,243 checks, so 1,018 stay unrated until phase 4 step 6, and
+   `--unrated` decides about them meanwhile.
+   Done when merged, the scanner image published and pinned, deployed, and
+   `scripts/drift.py` clean.
+
+**Phase 1 is done when** steps 1 to 8 are, and a reader of the README and
 the specs, or of what the product says about a finding or a scan, finds no
 claim that the deployed system contradicts.
 
@@ -614,6 +660,24 @@ cuts it.
    Link each item to the spec section that handles it. Done when the
    README's disclaimer links it.
 
+6. **A rating for every Checkov check the scanner runs.** Added
+   2026-11-30 (Konrad), from `#95`. Phase 1 step 8 rated the 225 checkov
+   rules seen to fire on the eval cases and the pinned repositories. The
+   Checkov in the scanner image runs 1,243 checks for the frameworks
+   iac-scanner passes it (terraform, kubernetes, arm, bicep,
+   cloudformation, secrets; counted 2026-11-30 in the image built from
+   `#95`). The other 1,018 stay `UNKNOWN`, so on a repository with
+   resources the corpus never saw, the default gate leaves their findings
+   out and only the verdict's count shows them.
+   - Rate them with the same bases and rubric, reviewed by framework in
+     batches rather than as one list.
+   - Add a check, run with every scanner image build, that fails when
+     the image's Checkov has a check the file does not rate, so a Checkov
+     upgrade cannot add unrated rules unnoticed.
+
+   Done when that check passes on the pinned image. `--unrated` stays,
+   for a rating removed or a check renamed.
+
 **Phase 4 is done when** each check exists, has passed at least once, and
 its result is recorded.
 
@@ -681,13 +745,14 @@ its result is recorded.
 
 ```
 phase 1 ──▶ phase 2 ──────────────▶ phase 3, steps 3-9 ──▶ phase 5 ──▶ phase 6
-              │    phase 1, steps 6-7 (what the product says, alongside phase 2)
+              │    phase 1, steps 6-8 (what the product says, alongside phase 2)
               │    phase 3, steps 1-2 (no behaviour change, alongside phase 2)
               └──▶ phase 4 (once phase 2's runner exists)
 ```
 
-- Phase 1 came first and was small. Its steps 6 and 7, added 2026-11-28,
-  come next: they change what the product says, not what it drafts.
+- Phase 1 came first and was small. Its steps 6 to 8, added on 2026-11-28
+  and 30, come next: they change what the product says and what a scan
+  enforces, not what it drafts.
 - In phase 2, step 4 comes before step 5, because its subset is what
   checks step 5's change to the corpus and the prompt. Steps 3 and 6 read
   what is already stored, so they can go alongside.
@@ -696,7 +761,8 @@ phase 1 ──▶ phase 2 ──────────────▶ phase 3,
 - Phase 3 step 3 moves remediation only after phase 2's subset exists, and
   phase 3 step 5 needs phase 2 step 5, so that `run` maps without a model.
 - Phase 4's adversarial cases are eval cases, so they start once the fix
-  eval's runner does.
+  eval's runner does. Its step 6, the remaining Checkov ratings, needs
+  nothing else and can go at any time.
 - Phase 5 comes last, because its numbers come from phase 2 and its
   quickstart from phase 3. Its step 2 comes before step 3, because the
   recordings show the dashboard.
@@ -717,9 +783,10 @@ phase 1 ──▶ phase 2 ──────────────▶ phase 3,
 | C10 | Mapping as a lookup: every candidate, one reviewed excerpt per control, and no model call (phase 2 step 5) | **Accepted 2026-11-28** (Konrad) |
 | C11 | Which findings get a fix is remediation's own rule, not whether a control was found (phase 2 step 5) | **Accepted 2026-11-28** (Konrad). The rule itself is proposed there: every finding except those on rules triaged `hygiene` or `not-fixable` |
 | C12 | Statuses shown as stages (Approved, Committed, No longer detected), with the stored value unchanged (phase 1 step 6) | **Accepted 2026-11-28** (Konrad) |
-| C13 | What `scan` and the hook do with a finding that has no severity (phase 1 step 7) | An explicit option, **accepted 2026-11-28** (Konrad). Defaults proposed: `scan` leaves them out and says how many, as now; the hook counts them, since it blocks only findings new to the push. Settled by step 7's count |
+| C13 | What `scan` and the hook do with a finding that has no severity (phase 1 step 7) | An explicit option, **accepted 2026-11-28** (Konrad). Defaults **settled 2026-11-30** (Konrad) from step 7's count: both leave them out and say how many; `--unrated count` includes them. The hook counting them, proposed first, would block pushes on Checkov's Kubernetes hygiene |
 | C14 | Phase 3 builds the path from a scan to a fix in the working tree first, and `serve` last (§5) | **Accepted 2026-11-28** (Konrad) |
 | C15 | One patch per resource as the review unit, and bounded edits, out of 1.0 (§4) | **Accepted 2026-11-28** (Konrad) |
+| C16 | Checkov's rules rated by CascadeSec in the corpus, applied by the scanner and marked as ours (phase 1 step 8) | **Accepted 2026-11-30** (Konrad), each rating reviewed on `#95` |
 
 ## References
 

@@ -42,6 +42,21 @@ Reference text `mapping-agent` cites when it maps a raw finding to a control
   finding as `unmapped_reason`, and a rule in neither section gets
   `unreviewed` -- the only one of the four that is a backlog. The dashboard
   groups raw findings by it. Added 2026-10-11; see below.
+- `checkov_severity.json` — a severity for each checkov rule seen to
+  fire (225 of the scanner's 1,243 checkov checks; the rest are
+  docs/completion.md phase 4 step 6), because
+  checkov rates none of its findings offline (its ratings come from Prisma
+  Cloud's API). The scanner reads it, not mapping-agent: iac-scanner rates a
+  checkov finding from it and records `severity_source: "cascadesec"`, so
+  every surface can say the rating is ours. Each rating names its `basis`:
+  the Trivy or KICS rule that checks the same thing, whose severity it takes
+  (`references` records those as the pinned tools rate them), or `rubric`,
+  the four levels written in the file. `test_corpus.py` holds every checkov
+  rule in `rule_mappings.json` to having a rating and every borrowed rating
+  to its reference. A rule not listed stays `UNKNOWN`, which the CLI's
+  `--unrated` decides about. The image bakes it in with the rest of the
+  corpus; `upload.sh` does not send it, since nothing reads it from S3.
+  Added 2026-11-30 (docs/completion.md phase 1 step 8).
 
 ## On the control text
 

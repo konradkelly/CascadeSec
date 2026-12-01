@@ -196,6 +196,10 @@ export interface Finding {
   file: string
   line_range?: [number | null, number | null]
   severity?: string
+  /** "cascadesec" when `severity` is CascadeSec's rating from
+   *  corpus/checkov_severity.json rather than the tool's: checkov rates none
+   *  of its findings. Absent when the tool rated it. */
+  severity_source?: string
   control_mappings?: ControlMapping[]
   status: FindingStatus
   /** Only on a raw finding mapping-agent examined and found no candidate

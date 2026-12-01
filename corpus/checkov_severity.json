@@ -1,0 +1,1457 @@
+{
+  "_comment": [
+    "A severity for each checkov rule, because checkov rates none of its findings offline: its ratings come from Prisma Cloud's API at run time. Read by iac-scanner, which records a rated finding with severity_source 'cascadesec' so every screen can say whose rating it is. A rule not listed stays UNKNOWN, and `--unrated` decides what the CLI does with it.",
+    "basis: a rule Trivy or KICS checks the same thing with, written `trivy:<id>` or `kics:<first 8 of the query id>`, whose severity this one takes, so the --fail-on gate treats the same check alike whichever tool reports it. corpus/test_corpus.py holds each to the reference severity it names. Otherwise `rubric`:",
+    "CRITICAL: full control or open exposure with nothing in the way -- full administrative policies, any principal, cloud keys written into code, wildcard cluster roles, reading every secret.",
+    "HIGH: a direct path to compromise or exposure -- admin ports or endpoints open to the internet, data unencrypted at rest or in transit, outdated TLS, privilege escalation and permissions management, privileged or host-namespace containers, secrets written into configuration.",
+    "MEDIUM: a weaker defence or a blind spot -- security and audit logs off, workload hardening, protection against data loss (backups, deletion protection, versioning), network access that authentication still guards, supply-chain controls.",
+    "LOW: housekeeping, cost and operations -- descriptions, tags, naming, lifecycle, replication and availability, monitoring and performance, resource limits and probes, and a customer-managed key where the data is already encrypted.",
+    "Drafted by Claude on 2026-11-30 for every checkov rule in rule_mappings.json and every one that fired on the eval cases or the pinned repositories; reviewed by Konrad on PR #95."
+  ],
+  "ratings": {
+    "CKV2_AWS_10": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0162",
+      "title": "Ensure CloudTrail trails are integrated with CloudWatch Logs",
+      "why": "CloudTrail not sent to CloudWatch Logs, Trivy's same check"
+    },
+    "CKV2_AWS_11": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0178",
+      "title": "Ensure VPC flow logging is enabled in all VPCs",
+      "why": "VPC flow logs off, Trivy's same check"
+    },
+    "CKV2_AWS_12": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure the default security group of every VPC restricts all traffic",
+      "why": "The default security group lets its members reach each other; network hardening"
+    },
+    "CKV2_AWS_19": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that all EIP addresses allocated to a VPC are attached to EC2 instances",
+      "why": "An unattached Elastic IP is housekeeping (triaged hygiene)"
+    },
+    "CKV2_AWS_2": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0026",
+      "title": "Ensure that only encrypted EBS volumes are attached to EC2 instances",
+      "why": "An unencrypted EBS volume, as Trivy rates one"
+    },
+    "CKV2_AWS_30": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure Postgres RDS as aws_db_instance has Query Logging enabled",
+      "why": "Database query logging off: a security log missing"
+    },
+    "CKV2_AWS_40": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure AWS IAM policy does not allow full IAM privileges",
+      "why": "iam:* lets the holder grant itself anything, which is full admin"
+    },
+    "CKV2_AWS_41": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure an IAM role is attached to EC2 instance",
+      "why": "No instance profile is an operational choice (triaged no-control)"
+    },
+    "CKV2_AWS_5": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Security Groups are attached to another resource",
+      "why": "An unattached security group is housekeeping (triaged hygiene)"
+    },
+    "CKV2_AWS_52": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure AWS ElasticSearch/OpenSearch Fine-grained access control is enabled",
+      "why": "Fine-grained access control off; the domain's access policy still applies"
+    },
+    "CKV2_AWS_58": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0343",
+      "title": "Ensure AWS Neptune cluster deletion protection is enabled",
+      "why": "Deletion protection off, as Trivy rates it for RDS clusters"
+    },
+    "CKV2_AWS_59": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure ElasticSearch/OpenSearch has dedicated master node enabled",
+      "why": "Dedicated master nodes are about availability"
+    },
+    "CKV2_AWS_6": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0086",
+      "title": "Ensure that S3 bucket has a Public Access block",
+      "why": "No public access block, as Trivy rates each of its settings"
+    },
+    "CKV2_AWS_60": {
+      "severity": "LOW",
+      "basis": "kics:9c30655c",
+      "title": "Ensure RDS instance with copy tags to snapshots is enabled",
+      "why": "Tags not copied to snapshots, KICS's same check"
+    },
+    "CKV2_AWS_61": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that an S3 bucket has a lifecycle configuration",
+      "why": "A lifecycle configuration is cost and housekeeping (triaged hygiene)"
+    },
+    "CKV2_AWS_62": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure S3 buckets should have event notifications enabled",
+      "why": "Event notifications are operational"
+    },
+    "CKV2_AWS_64": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure KMS key Policy is defined",
+      "why": "A key with no explicit policy falls back to the account-wide default"
+    },
+    "CKV2_AWS_69": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure AWS RDS database instance configured with encryption in transit",
+      "why": "Database connections not required to use TLS: data in transit in the clear"
+    },
+    "CKV2_AWS_8": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that RDS clusters has backup plan of AWS Backup",
+      "why": "No AWS Backup plan: protection against data loss"
+    },
+    "CKV2_AZURE_27": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure Azure AD authentication is enabled for Azure SQL (MSSQL)",
+      "why": "SQL without Azure AD authentication relies on SQL logins alone"
+    },
+    "CKV2_K8S_5": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "No ServiceAccount/Node should be able to read all secrets",
+      "why": "Reading every secret in the cluster is near-admin"
+    },
+    "CKV2_K8S_6": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Minimize the admission of pods which lack an associated NetworkPolicy",
+      "why": "No NetworkPolicy: pods are not segmented"
+    },
+    "CKV_AWS_1": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure IAM policies that allow full \"*-*\" administrative privileges are not created",
+      "why": "\"*\" on \"*\" is full administrative access"
+    },
+    "CKV_AWS_101": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0075",
+      "title": "Ensure Neptune logging is enabled",
+      "why": "Neptune logs not exported, Trivy's same check"
+    },
+    "CKV_AWS_107": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow credentials exposure",
+      "why": "The policy can read credentials, a direct path to more access"
+    },
+    "CKV_AWS_108": {
+      "severity": "MEDIUM",
+      "basis": "kics:022f8938",
+      "title": "Ensure IAM policies does not allow data exfiltration",
+      "why": "Data exfiltration, KICS's same check"
+    },
+    "CKV_AWS_109": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow permissions management / resource exposure without constraints",
+      "why": "Permissions management: the holder can change who may do what"
+    },
+    "CKV_AWS_110": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow privilege escalation",
+      "why": "Privilege escalation"
+    },
+    "CKV_AWS_111": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow write access without constraints",
+      "why": "Write access without resource constraints"
+    },
+    "CKV_AWS_115": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that AWS Lambda function is configured for function-level concurrent execution limit",
+      "why": "A concurrency limit is availability and cost"
+    },
+    "CKV_AWS_116": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that AWS Lambda function is configured for a Dead Letter Queue(DLQ)",
+      "why": "A dead-letter queue is operational"
+    },
+    "CKV_AWS_117": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that AWS Lambda function is configured inside a VPC",
+      "why": "Running outside a VPC is an architecture choice, not an exposure"
+    },
+    "CKV_AWS_118": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that enhanced monitoring is enabled for Amazon RDS instances",
+      "why": "Enhanced monitoring is operational"
+    },
+    "CKV_AWS_119": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0025",
+      "title": "Ensure DynamoDB Tables are encrypted using a KMS Customer Managed CMK",
+      "why": "A customer-managed key where the table is already encrypted, Trivy's same check"
+    },
+    "CKV_AWS_126": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that detailed monitoring is enabled for EC2 instances",
+      "why": "Detailed monitoring is operational"
+    },
+    "CKV_AWS_127": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Elastic Load Balancer(s) uses SSL certificates provided by AWS Certificate Manager",
+      "why": "Which service issued the certificate is certificate management"
+    },
+    "CKV_AWS_129": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that respective logs of Amazon Relational Database Service (Amazon RDS) are enabled",
+      "why": "Database log exports off: a security log missing"
+    },
+    "CKV_AWS_130": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0164",
+      "title": "Ensure VPC subnets do not assign public IP by default",
+      "why": "The subnet gives instances public IPs, Trivy's same check"
+    },
+    "CKV_AWS_133": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0077",
+      "title": "Ensure that RDS instances has backup policy",
+      "why": "Backups not retained, as Trivy rates backup retention"
+    },
+    "CKV_AWS_135": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that EC2 is EBS optimized",
+      "why": "EBS optimisation is performance"
+    },
+    "CKV_AWS_136": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0033",
+      "title": "Ensure that ECR repositories are encrypted using KMS",
+      "why": "A customer-managed key for ECR, Trivy's same check"
+    },
+    "CKV_AWS_137": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure that Elasticsearch is configured inside a VPC",
+      "why": "A domain outside a VPC has an endpoint on the internet"
+    },
+    "CKV_AWS_139": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0343",
+      "title": "Ensure that RDS clusters have deletion protection enabled",
+      "why": "Cluster deletion protection off, Trivy's same check"
+    },
+    "CKV_AWS_144": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that S3 bucket has cross-region replication enabled",
+      "why": "Cross-region replication is availability"
+    },
+    "CKV_AWS_145": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0132",
+      "title": "Ensure that S3 buckets are encrypted with KMS by default",
+      "why": "A customer-managed key for S3, as Trivy rates it"
+    },
+    "CKV_AWS_148": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0101",
+      "title": "Ensure no default VPC is planned to be provisioned",
+      "why": "The default VPC, Trivy's same check"
+    },
+    "CKV_AWS_157": {
+      "severity": "MEDIUM",
+      "basis": "kics:2b1d4935",
+      "title": "Ensure that RDS instances have Multi-AZ enabled",
+      "why": "Multi-AZ off, KICS's same check"
+    },
+    "CKV_AWS_158": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0017",
+      "title": "Ensure that CloudWatch Log Group is encrypted by KMS",
+      "why": "A customer-managed key for log groups, Trivy's same check"
+    },
+    "CKV_AWS_16": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0080",
+      "title": "Ensure all data stored in the RDS is securely encrypted at rest",
+      "why": "Database storage unencrypted, Trivy's same check"
+    },
+    "CKV_AWS_161": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0176",
+      "title": "Ensure RDS database has IAM authentication enabled",
+      "why": "IAM database authentication off, Trivy's same check"
+    },
+    "CKV_AWS_162": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0176",
+      "title": "Ensure RDS cluster has IAM authentication enabled",
+      "why": "IAM database authentication off on a cluster, as Trivy rates it"
+    },
+    "CKV_AWS_163": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0030",
+      "title": "Ensure ECR image scanning on push is enabled",
+      "why": "Image scanning off, Trivy's same check"
+    },
+    "CKV_AWS_17": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0180",
+      "title": "Ensure all data stored in RDS is not publicly accessible",
+      "why": "A publicly accessible database, Trivy's same check (KICS rates it critical)"
+    },
+    "CKV_AWS_173": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Check encryption settings for Lambda environmental variable",
+      "why": "A customer-managed key where environment variables are already encrypted by AWS's key"
+    },
+    "CKV_AWS_18": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0089",
+      "title": "Ensure the S3 bucket has access logging enabled",
+      "why": "Bucket access logging off, Trivy's same check"
+    },
+    "CKV_AWS_184": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure resource is encrypted by KMS using a customer managed Key (CMK)",
+      "why": "A customer-managed key where the data is already encrypted"
+    },
+    "CKV_AWS_186": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure S3 bucket Object is encrypted by KMS using a customer managed Key (CMK)",
+      "why": "A customer-managed key for an object, where it is already encrypted"
+    },
+    "CKV_AWS_189": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0027",
+      "title": "Ensure EBS Volume is encrypted by KMS using a customer managed Key (CMK)",
+      "why": "A customer-managed key for EBS, Trivy's same check"
+    },
+    "CKV_AWS_21": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0090",
+      "title": "Ensure all data stored in the S3 bucket have versioning enabled",
+      "why": "Versioning off, Trivy's same check"
+    },
+    "CKV_AWS_226": {
+      "severity": "LOW",
+      "basis": "kics:f0104061",
+      "title": "Ensure DB instance gets all minor upgrades automatically",
+      "why": "Automatic minor upgrades off, KICS's same check"
+    },
+    "CKV_AWS_228": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0126",
+      "title": "Verify Elasticsearch domain is using an up to date TLS policy",
+      "why": "An outdated TLS policy, Trivy's same check"
+    },
+    "CKV_AWS_23": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0124",
+      "title": "Ensure every security groups rule has a description",
+      "why": "A rule without a description, Trivy's same check"
+    },
+    "CKV_AWS_24": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0107",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+      "why": "SSH open to the internet, Trivy's same check"
+    },
+    "CKV_AWS_247": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure all data stored in the Elasticsearch is encrypted with a CMK",
+      "why": "A customer-managed key where the domain is already encrypted"
+    },
+    "CKV_AWS_248": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that Elasticsearch is not using the default Security Group",
+      "why": "The domain shares the default security group"
+    },
+    "CKV_AWS_25": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0107",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 3389",
+      "why": "RDP open to the internet, Trivy's same check"
+    },
+    "CKV_AWS_252": {
+      "severity": "LOW",
+      "basis": "kics:3e09413f",
+      "title": "Ensure CloudTrail defines an SNS Topic",
+      "why": "No SNS topic for CloudTrail, KICS's same check"
+    },
+    "CKV_AWS_26": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0095",
+      "title": "Ensure all data stored in the SNS topic is encrypted",
+      "why": "An unencrypted SNS topic, Trivy's same check"
+    },
+    "CKV_AWS_260": {
+      "severity": "HIGH",
+      "basis": "trivy:IACP-0001",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 80",
+      "why": "Port 80 open to the internet, as this project's public-ingress rule rates it"
+    },
+    "CKV_AWS_27": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0096",
+      "title": "Ensure all data stored in the SQS queue is encrypted",
+      "why": "An unencrypted SQS queue, Trivy's same check"
+    },
+    "CKV_AWS_272": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure AWS Lambda function is configured to validate code-signing",
+      "why": "Code signing not enforced: supply-chain hardening"
+    },
+    "CKV_AWS_273": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0143",
+      "title": "Ensure access is controlled through SSO and not AWS IAM defined users",
+      "why": "IAM users rather than SSO, as Trivy rates policies on users"
+    },
+    "CKV_AWS_277": {
+      "severity": "HIGH",
+      "basis": "trivy:IACP-0001",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port -1",
+      "why": "Every port open to the internet, as this project's public-ingress rule rates it"
+    },
+    "CKV_AWS_279": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure Neptune snapshot is securely encrypted",
+      "why": "An unencrypted snapshot: data at rest in the clear"
+    },
+    "CKV_AWS_280": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0128",
+      "title": "Ensure Neptune snapshot is encrypted by KMS using a customer managed Key (CMK)",
+      "why": "A customer-managed key for a Neptune snapshot, as Trivy rates Neptune's"
+    },
+    "CKV_AWS_283": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure no IAM policies documents allow ALL or any AWS principal permissions to the resource",
+      "why": "Any AWS principal is granted access"
+    },
+    "CKV_AWS_286": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow privilege escalation",
+      "why": "Privilege escalation"
+    },
+    "CKV_AWS_287": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow credentials exposure",
+      "why": "The policy can read credentials, a direct path to more access"
+    },
+    "CKV_AWS_288": {
+      "severity": "MEDIUM",
+      "basis": "kics:022f8938",
+      "title": "Ensure IAM policies does not allow data exfiltration",
+      "why": "Data exfiltration, KICS's same check"
+    },
+    "CKV_AWS_289": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow permissions management / resource exposure without constraints",
+      "why": "Permissions management: the holder can change who may do what"
+    },
+    "CKV_AWS_290": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure IAM policies does not allow write access without constraints",
+      "why": "Write access without resource constraints"
+    },
+    "CKV_AWS_293": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0177",
+      "title": "Ensure that AWS database instances have deletion protection enabled",
+      "why": "Deletion protection off, Trivy's same check"
+    },
+    "CKV_AWS_3": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0026",
+      "title": "Ensure all data stored in the EBS is securely encrypted",
+      "why": "An unencrypted EBS volume, Trivy's same check"
+    },
+    "CKV_AWS_313": {
+      "severity": "LOW",
+      "basis": "kics:9c30655c",
+      "title": "Ensure RDS cluster configured to copy tags to snapshots",
+      "why": "Tags not copied to snapshots, KICS's same check"
+    },
+    "CKV_AWS_317": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0042",
+      "title": "Ensure Elasticsearch Domain Audit Logging is enabled",
+      "why": "Audit logging off, as Trivy rates domain logging"
+    },
+    "CKV_AWS_318": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure Elasticsearch domains are configured with at least three dedicated master nodes for HA",
+      "why": "Three dedicated masters is availability"
+    },
+    "CKV_AWS_324": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that RDS Cluster log capture is enabled",
+      "why": "Cluster log capture off: a security log missing"
+    },
+    "CKV_AWS_325": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that RDS Cluster audit logging is enabled for MySQL engine",
+      "why": "Database audit logging off: a security log missing"
+    },
+    "CKV_AWS_326": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that RDS Aurora Clusters have backtracking enabled",
+      "why": "Backtracking is recovery convenience"
+    },
+    "CKV_AWS_327": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure RDS Clusters are encrypted using KMS CMKs",
+      "why": "A customer-managed key where the cluster is already encrypted"
+    },
+    "CKV_AWS_338": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure CloudWatch log groups retains logs for at least 1 year",
+      "why": "A retention period under a year is a record-keeping choice"
+    },
+    "CKV_AWS_347": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0128",
+      "title": "Ensure Neptune is encrypted by KMS using a customer managed Key (CMK)",
+      "why": "A customer-managed key for Neptune, Trivy's same check"
+    },
+    "CKV_AWS_35": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0015",
+      "title": "Ensure CloudTrail logs are encrypted at rest using KMS CMKs",
+      "why": "A customer-managed key for CloudTrail, Trivy's same check"
+    },
+    "CKV_AWS_353": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0133",
+      "title": "Ensure that RDS instances have performance insights enabled",
+      "why": "Performance Insights off, Trivy's same check"
+    },
+    "CKV_AWS_355": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no IAM policies documents allow \"*\" as a statement's resource for restrictable actions",
+      "why": "\"*\" as the resource of actions that can be restricted"
+    },
+    "CKV_AWS_356": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no IAM policies documents allow \"*\" as a statement's resource for restrictable actions",
+      "why": "\"*\" as the resource of actions that can be restricted"
+    },
+    "CKV_AWS_359": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0176",
+      "title": "Neptune DB clusters should have IAM database authentication enabled",
+      "why": "IAM database authentication off, as Trivy rates it for RDS"
+    },
+    "CKV_AWS_36": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0016",
+      "title": "Ensure CloudTrail log file validation is enabled",
+      "why": "Log file validation off, Trivy's same check"
+    },
+    "CKV_AWS_361": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0077",
+      "title": "Ensure that Neptune DB cluster has automated backups enabled with adequate retention",
+      "why": "Backups not retained, as Trivy rates backup retention"
+    },
+    "CKV_AWS_362": {
+      "severity": "LOW",
+      "basis": "kics:9c30655c",
+      "title": "Neptune DB clusters should be configured to copy tags to snapshots",
+      "why": "Tags not copied to snapshots, KICS's same check"
+    },
+    "CKV_AWS_363": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure Lambda Runtime is not deprecated",
+      "why": "A deprecated runtime gets no security patches"
+    },
+    "CKV_AWS_37": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0038",
+      "title": "Ensure Amazon EKS control plane logging is enabled for all log types",
+      "why": "Control plane logging off, Trivy's same check"
+    },
+    "CKV_AWS_376": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure AWS Elastic Load Balancer listener uses TLS/SSL",
+      "why": "A listener without TLS: data in transit in the clear"
+    },
+    "CKV_AWS_38": {
+      "severity": "CRITICAL",
+      "basis": "trivy:AWS-0041",
+      "title": "Ensure Amazon EKS public endpoint not accessible to 0.0.0.0/0",
+      "why": "The cluster endpoint is open to 0.0.0.0/0, Trivy's same check"
+    },
+    "CKV_AWS_382": {
+      "severity": "CRITICAL",
+      "basis": "trivy:AWS-0104",
+      "title": "Ensure no security groups allow egress from 0.0.0.0:0 to port -1",
+      "why": "Unrestricted egress, Trivy's same check"
+    },
+    "CKV_AWS_389": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0009",
+      "title": "Ensure AWS Auto Scaling group launch configuration doesn't have public IP address assignment enabled",
+      "why": "A launch configuration with public IPs, Trivy's same check"
+    },
+    "CKV_AWS_39": {
+      "severity": "CRITICAL",
+      "basis": "trivy:AWS-0040",
+      "title": "Ensure Amazon EKS public endpoint disabled",
+      "why": "A public cluster endpoint, Trivy's same check"
+    },
+    "CKV_AWS_40": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0143",
+      "title": "Ensure IAM policies are attached only to groups or roles (Reducing access management complexity may in-turn reduce opportunity for a principal to inadvertently receive or retain excessive privileges.)",
+      "why": "Policies attached to users, Trivy's same check"
+    },
+    "CKV_AWS_41": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure no hard coded AWS access key and secret key exists in provider",
+      "why": "AWS keys written into the provider block"
+    },
+    "CKV_AWS_42": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0037",
+      "title": "Ensure EFS is securely encrypted",
+      "why": "EFS unencrypted, Trivy's same check"
+    },
+    "CKV_AWS_44": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0076",
+      "title": "Ensure Neptune storage is securely encrypted",
+      "why": "Neptune storage unencrypted, Trivy's same check"
+    },
+    "CKV_AWS_45": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no hard-coded secrets exist in lambda environment",
+      "why": "A secret written into Lambda's environment"
+    },
+    "CKV_AWS_46": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no hard-coded secrets exist in EC2 user data",
+      "why": "A secret written into user data"
+    },
+    "CKV_AWS_49": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no IAM policies documents allow \"*\" as a statement's actions",
+      "why": "\"*\" as a statement's actions"
+    },
+    "CKV_AWS_5": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0048",
+      "title": "Ensure all data stored in the Elasticsearch is securely encrypted at rest",
+      "why": "A domain unencrypted at rest, Trivy's same check"
+    },
+    "CKV_AWS_50": {
+      "severity": "LOW",
+      "basis": "trivy:AWS-0066",
+      "title": "X-Ray tracing is enabled for Lambda",
+      "why": "X-Ray tracing off, Trivy's same check"
+    },
+    "CKV_AWS_51": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0031",
+      "title": "Ensure ECR Image Tags are immutable",
+      "why": "Mutable image tags, Trivy's same check"
+    },
+    "CKV_AWS_53": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0086",
+      "title": "Ensure S3 bucket has block public ACLs enabled",
+      "why": "Public ACLs not blocked, Trivy's same check"
+    },
+    "CKV_AWS_54": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0087",
+      "title": "Ensure S3 bucket has block public policy enabled",
+      "why": "Public policies not blocked, Trivy's same check"
+    },
+    "CKV_AWS_55": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0091",
+      "title": "Ensure S3 bucket has ignore public ACLs enabled",
+      "why": "Public ACLs not ignored, Trivy's same check"
+    },
+    "CKV_AWS_56": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0093",
+      "title": "Ensure S3 bucket has RestrictPublicBuckets enabled",
+      "why": "Public buckets not restricted, Trivy's same check"
+    },
+    "CKV_AWS_58": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0039",
+      "title": "Ensure EKS Cluster has Secrets Encryption Enabled",
+      "why": "Secrets encryption off, Trivy's same check"
+    },
+    "CKV_AWS_60": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure IAM role allows only specific services or principals to assume it",
+      "why": "Any principal may assume the role"
+    },
+    "CKV_AWS_62": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "Ensure IAM policies that allow full \"*-*\" administrative privileges are not created",
+      "why": "\"*\" on \"*\" is full administrative access"
+    },
+    "CKV_AWS_63": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure no IAM policies documents allow \"*\" as a statement's actions",
+      "why": "\"*\" as a statement's actions"
+    },
+    "CKV_AWS_66": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that CloudWatch Log Group specifies retention days",
+      "why": "No retention period is a record-keeping choice"
+    },
+    "CKV_AWS_67": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0014",
+      "title": "Ensure CloudTrail is enabled in all Regions",
+      "why": "CloudTrail not in every region, Trivy's same check"
+    },
+    "CKV_AWS_7": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0065",
+      "title": "Ensure rotation for customer created CMKs is enabled",
+      "why": "Key rotation off, Trivy's same check"
+    },
+    "CKV_AWS_79": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0028",
+      "title": "Ensure Instance Metadata Service Version 1 is not enabled",
+      "why": "IMDSv1 allowed, Trivy's same check"
+    },
+    "CKV_AWS_8": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0131",
+      "title": "Ensure all data stored in the Launch configuration or instance Elastic Blocks Store is securely encrypted",
+      "why": "An unencrypted block device, Trivy's same check"
+    },
+    "CKV_AWS_84": {
+      "severity": "MEDIUM",
+      "basis": "trivy:AWS-0042",
+      "title": "Ensure Elasticsearch Domain Logging is enabled",
+      "why": "Domain logging off, Trivy's same check"
+    },
+    "CKV_AWS_88": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "EC2 instance should not have public IP.",
+      "why": "An instance with a public IP, as Trivy rates one in a launch configuration (AWS-0009)"
+    },
+    "CKV_AWS_92": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure the ELB has access logging enabled",
+      "why": "Load balancer access logging off, as Trivy rates S3's (AWS-0089)"
+    },
+    "CKV_AWS_96": {
+      "severity": "HIGH",
+      "basis": "trivy:AWS-0079",
+      "title": "Ensure all data stored in Aurora is securely encrypted at rest",
+      "why": "An unencrypted Aurora cluster, Trivy's same check"
+    },
+    "CKV_AZURE_1": {
+      "severity": "MEDIUM",
+      "basis": "kics:6797f581",
+      "title": "Ensure Azure Instance does not use basic authentication(Use SSH Key Instead)",
+      "why": "Password rather than SSH-key login, KICS's same check"
+    },
+    "CKV_AZURE_10": {
+      "severity": "MEDIUM",
+      "basis": "kics:2ade1579",
+      "title": "Ensure that SSH access is restricted from the internet",
+      "why": "SSH open to the internet, KICS's same check (Trivy rates it high on AWS)"
+    },
+    "CKV_AZURE_109": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that key vault allows firewall rules settings",
+      "why": "The vault accepts any network; authentication still applies"
+    },
+    "CKV_AZURE_110": {
+      "severity": "HIGH",
+      "basis": "kics:7c25f361",
+      "title": "Ensure that key vault enables purge protection",
+      "why": "Purge protection off, as KICS rates an unrecoverable vault"
+    },
+    "CKV_AZURE_111": {
+      "severity": "HIGH",
+      "basis": "kics:7c25f361",
+      "title": "Ensure that key vault enables soft delete",
+      "why": "Soft delete off, as KICS rates an unrecoverable vault"
+    },
+    "CKV_AZURE_112": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that key vault key is backed by HSM",
+      "why": "HSM backing is key management, the key is protected either way"
+    },
+    "CKV_AZURE_113": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure that SQL server disables public network access",
+      "why": "A database open to public networks, as Trivy rates a public RDS (AWS-0180)"
+    },
+    "CKV_AZURE_114": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that key vault secrets have \"content_type\" set",
+      "why": "A content type on secrets is housekeeping (triaged hygiene)"
+    },
+    "CKV_AZURE_12": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Network Security Group Flow Log retention period is 'greater than 90 days'",
+      "why": "Flow log retention is record keeping"
+    },
+    "CKV_AZURE_14": {
+      "severity": "MEDIUM",
+      "basis": "kics:1367dd13",
+      "title": "Ensure web app redirects all HTTP traffic to HTTPS in Azure App Service",
+      "why": "HTTP not redirected to HTTPS, as KICS rates insecure transfer"
+    },
+    "CKV_AZURE_149": {
+      "severity": "MEDIUM",
+      "basis": "kics:6797f581",
+      "title": "Ensure that Virtual machine does not enable password authentication",
+      "why": "Password login on a VM, as KICS rates basic authentication"
+    },
+    "CKV_AZURE_15": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure web app is using the latest version of TLS encryption",
+      "why": "An outdated TLS version, as Trivy rates an outdated TLS policy (AWS-0126)"
+    },
+    "CKV_AZURE_151": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure Windows VM enables encryption",
+      "why": "Azure encrypts managed disks already; this adds a second layer"
+    },
+    "CKV_AZURE_153": {
+      "severity": "MEDIUM",
+      "basis": "kics:1367dd13",
+      "title": "Ensure web app redirects all HTTP traffic to HTTPS in Azure App Service Slot",
+      "why": "HTTP not redirected to HTTPS, as KICS rates insecure transfer"
+    },
+    "CKV_AZURE_16": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Register with Azure Active Directory is enabled on App Service",
+      "why": "A managed identity is identity hygiene"
+    },
+    "CKV_AZURE_160": {
+      "severity": "HIGH",
+      "basis": "trivy:IACP-0001",
+      "title": "Ensure that HTTP (port 80) access is restricted from the internet",
+      "why": "Port 80 open to the internet, as this project's public-ingress rule rates it"
+    },
+    "CKV_AZURE_178": {
+      "severity": "MEDIUM",
+      "basis": "kics:6797f581",
+      "title": "Ensure linux VM enables SSH with keys for secure communication",
+      "why": "No SSH keys on a Linux VM, as KICS rates basic authentication"
+    },
+    "CKV_AZURE_189": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that Azure Key Vault disables public network access",
+      "why": "The vault accepts public networks; authentication still applies"
+    },
+    "CKV_AZURE_206": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Storage Accounts use replication",
+      "why": "Replication is availability"
+    },
+    "CKV_AZURE_216": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure DenyIntelMode is set to Deny for Azure Firewalls",
+      "why": "Threat intelligence not set to deny on a firewall"
+    },
+    "CKV_AZURE_225": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure the App Service Plan is zone redundant",
+      "why": "Zone redundancy is availability"
+    },
+    "CKV_AZURE_229": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure the Azure SQL Database Namespace is zone redundant",
+      "why": "Zone redundancy is availability"
+    },
+    "CKV_AZURE_23": {
+      "severity": "MEDIUM",
+      "basis": "kics:e055285c",
+      "title": "Ensure that 'Auditing' is set to 'Enabled' for SQL servers",
+      "why": "SQL auditing off, KICS's same check"
+    },
+    "CKV_AZURE_24": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that 'Auditing' Retention is 'greater than 90 days' for SQL servers",
+      "why": "Audit retention under 90 days is record keeping"
+    },
+    "CKV_AZURE_25": {
+      "severity": "MEDIUM",
+      "basis": "kics:574e8d82",
+      "title": "Azure SQL Server threat detection alerts are enabled for all threat types",
+      "why": "Threat detection alerts off, KICS's same check"
+    },
+    "CKV_AZURE_26": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that 'Send Alerts To' is enabled for MSSQL servers",
+      "why": "Who receives alerts is operational"
+    },
+    "CKV_AZURE_27": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that 'Email service and co-administrators' is 'Enabled' for MSSQL servers",
+      "why": "Who receives alerts is operational"
+    },
+    "CKV_AZURE_28": {
+      "severity": "MEDIUM",
+      "basis": "kics:1367dd13",
+      "title": "Ensure 'Enforce SSL connection' is set to 'ENABLED' for MySQL Database Server",
+      "why": "SSL not enforced, as KICS rates insecure transfer"
+    },
+    "CKV_AZURE_3": {
+      "severity": "MEDIUM",
+      "basis": "kics:1367dd13",
+      "title": "Ensure that 'supportsHttpsTrafficOnly' is set to 'true'",
+      "why": "Insecure transfer allowed, KICS's same check"
+    },
+    "CKV_AZURE_35": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure default network access rule for Storage Accounts is set to deny",
+      "why": "The default network rule allows; authentication still applies (KICS rates it high in Bicep, low in ARM)"
+    },
+    "CKV_AZURE_36": {
+      "severity": "MEDIUM",
+      "basis": "kics:e25b56cd",
+      "title": "Ensure 'Trusted Microsoft Services' is enabled for Storage Account access",
+      "why": "Trusted Microsoft services not enabled, KICS's same check"
+    },
+    "CKV_AZURE_40": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that the expiration date is set on all keys",
+      "why": "No expiry date on keys is key hygiene"
+    },
+    "CKV_AZURE_41": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that the expiration date is set on all secrets",
+      "why": "No expiry date on secrets is secret hygiene"
+    },
+    "CKV_AZURE_42": {
+      "severity": "HIGH",
+      "basis": "kics:7c25f361",
+      "title": "Ensure the key vault is recoverable",
+      "why": "The vault is not recoverable, KICS's same check"
+    },
+    "CKV_AZURE_43": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure Storage Accounts adhere to the naming rules",
+      "why": "Naming rules are housekeeping (triaged hygiene)"
+    },
+    "CKV_AZURE_44": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure Storage Account is using the latest version of TLS encryption",
+      "why": "An outdated TLS version, as Trivy rates an outdated TLS policy (AWS-0126)"
+    },
+    "CKV_AZURE_50": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure Virtual Machine Extensions are not Installed",
+      "why": "VM extensions installed is configuration management"
+    },
+    "CKV_AZURE_52": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure MSSQL is using the latest version of TLS encryption",
+      "why": "An outdated TLS version, as Trivy rates an outdated TLS policy (AWS-0126)"
+    },
+    "CKV_AZURE_54": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure MySQL is using the latest version of TLS encryption",
+      "why": "An outdated TLS version, as Trivy rates an outdated TLS policy (AWS-0126)"
+    },
+    "CKV_AZURE_70": {
+      "severity": "MEDIUM",
+      "basis": "kics:1367dd13",
+      "title": "Ensure that Function apps is only accessible over HTTPS",
+      "why": "HTTPS not required, as KICS rates insecure transfer"
+    },
+    "CKV_AZURE_9": {
+      "severity": "HIGH",
+      "basis": "kics:59cb3da7",
+      "title": "Ensure that RDP access is restricted from the internet",
+      "why": "RDP open to the internet, KICS's same check"
+    },
+    "CKV_AZURE_97": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure that Virtual machine scale sets have encryption at host enabled",
+      "why": "Azure encrypts managed disks already; encryption at host adds a second layer"
+    },
+    "CKV_GCP_12": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure Network Policy is enabled on Kubernetes Engine Clusters",
+      "why": "No network policy: pods are not segmented"
+    },
+    "CKV_GCP_13": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure client certificate authentication to Kubernetes Engine Clusters is disabled",
+      "why": "Client certificate authentication is a legacy credential"
+    },
+    "CKV_GCP_20": {
+      "severity": "HIGH",
+      "basis": "trivy:GCP-0061",
+      "title": "Ensure master authorized networks is set to enabled in GKE clusters",
+      "why": "No master authorized networks, Trivy's same check"
+    },
+    "CKV_GCP_21": {
+      "severity": "LOW",
+      "basis": "trivy:GCP-0051",
+      "title": "Ensure Kubernetes Clusters are configured with Labels",
+      "why": "No labels, Trivy's same check"
+    },
+    "CKV_GCP_25": {
+      "severity": "MEDIUM",
+      "basis": "trivy:GCP-0059",
+      "title": "Ensure Kubernetes Cluster is created with Private cluster enabled",
+      "why": "Not a private cluster, Trivy's same check"
+    },
+    "CKV_GCP_61": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Enable VPC Flow Logs and Intranode Visibility",
+      "why": "Flow logs off, as Trivy rates VPC flow logs (AWS-0178)"
+    },
+    "CKV_GCP_64": {
+      "severity": "MEDIUM",
+      "basis": "trivy:GCP-0059",
+      "title": "Ensure clusters are created with Private Nodes",
+      "why": "Nodes not private, as Trivy rates a non-private cluster"
+    },
+    "CKV_GCP_65": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Manage Kubernetes RBAC users with Google Groups for GKE",
+      "why": "Managing RBAC through Google Groups is identity hygiene"
+    },
+    "CKV_GCP_66": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure use of Binary Authorization",
+      "why": "Binary authorization off: supply-chain hardening"
+    },
+    "CKV_GCP_69": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Ensure the GKE Metadata Server is Enabled",
+      "why": "Workloads can read node credentials, as Trivy rates IMDSv1 (AWS-0028)"
+    },
+    "CKV_GCP_70": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure the GKE Release Channel is set",
+      "why": "A release channel is upgrade management"
+    },
+    "CKV_K8S_10": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0015",
+      "title": "CPU requests should be set",
+      "why": "CPU requests not set, Trivy's same check"
+    },
+    "CKV_K8S_11": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0011",
+      "title": "CPU limits should be set",
+      "why": "CPU limits not set, Trivy's same check"
+    },
+    "CKV_K8S_12": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0016",
+      "title": "Memory requests should be set",
+      "why": "Memory requests not set, Trivy's same check"
+    },
+    "CKV_K8S_13": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0018",
+      "title": "Memory limits should be set",
+      "why": "Memory limits not set, Trivy's same check"
+    },
+    "CKV_K8S_14": {
+      "severity": "MEDIUM",
+      "basis": "trivy:KSV-0013",
+      "title": "Image Tag should be fixed - not latest or blank",
+      "why": "A latest or blank image tag, Trivy's same check"
+    },
+    "CKV_K8S_15": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Image Pull Policy should be Always",
+      "why": "The image pull policy is operational"
+    },
+    "CKV_K8S_155": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Minimize ClusterRoles that grant control over validating or mutating admission webhook configurations",
+      "why": "Control over admission webhooks can switch policy off"
+    },
+    "CKV_K8S_156": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Minimize ClusterRoles that grant permissions to approve CertificateSigningRequests",
+      "why": "Approving certificate requests can mint credentials"
+    },
+    "CKV_K8S_157": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Minimize Roles and ClusterRoles that grant permissions to bind RoleBindings or ClusterRoleBindings",
+      "why": "Binding roles is privilege escalation"
+    },
+    "CKV_K8S_158": {
+      "severity": "HIGH",
+      "basis": "rubric",
+      "title": "Minimize Roles and ClusterRoles that grant permissions to escalate Roles or ClusterRoles",
+      "why": "Escalating roles is privilege escalation"
+    },
+    "CKV_K8S_16": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0017",
+      "title": "Container should not be privileged",
+      "why": "A privileged container, Trivy's same check"
+    },
+    "CKV_K8S_17": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0010",
+      "title": "Containers should not share the host process ID namespace",
+      "why": "The host PID namespace, Trivy's same check"
+    },
+    "CKV_K8S_18": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0008",
+      "title": "Containers should not share the host IPC namespace",
+      "why": "The host IPC namespace, Trivy's same check"
+    },
+    "CKV_K8S_19": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0009",
+      "title": "Containers should not share the host network namespace",
+      "why": "The host network, Trivy's same check"
+    },
+    "CKV_K8S_20": {
+      "severity": "MEDIUM",
+      "basis": "trivy:KSV-0001",
+      "title": "Containers should not run with allowPrivilegeEscalation",
+      "why": "allowPrivilegeEscalation, Trivy's same check"
+    },
+    "CKV_K8S_21": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0110",
+      "title": "The default namespace should not be used",
+      "why": "The default namespace, Trivy's same check"
+    },
+    "CKV_K8S_22": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0014",
+      "title": "Use read-only filesystem for containers where possible",
+      "why": "A writable root filesystem, Trivy's same check"
+    },
+    "CKV_K8S_23": {
+      "severity": "MEDIUM",
+      "basis": "trivy:KSV-0012",
+      "title": "Minimize the admission of root containers",
+      "why": "Running as root, Trivy's same check"
+    },
+    "CKV_K8S_25": {
+      "severity": "MEDIUM",
+      "basis": "trivy:KSV-0022",
+      "title": "Minimize the admission of containers with added capability",
+      "why": "Added capabilities, Trivy's same check"
+    },
+    "CKV_K8S_26": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0024",
+      "title": "Do not specify hostPort unless absolutely necessary",
+      "why": "A host port, Trivy's same check"
+    },
+    "CKV_K8S_27": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0006",
+      "title": "Do not expose the docker daemon socket to containers",
+      "why": "The Docker socket mounted, Trivy's same check"
+    },
+    "CKV_K8S_28": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0003",
+      "title": "Minimize the admission of containers with the NET_RAW capability",
+      "why": "NET_RAW not dropped, as Trivy rates capabilities not dropped"
+    },
+    "CKV_K8S_29": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0118",
+      "title": "Apply security context to your pods and containers",
+      "why": "No security context, as Trivy rates a default one"
+    },
+    "CKV_K8S_30": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0118",
+      "title": "Apply security context to your containers",
+      "why": "No security context, as Trivy rates a default one"
+    },
+    "CKV_K8S_31": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0030",
+      "title": "Ensure that the seccomp profile is set to docker/default or runtime/default",
+      "why": "No runtime/default seccomp profile, Trivy's same check"
+    },
+    "CKV_K8S_35": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Prefer using secrets as files over secrets as environment variables",
+      "why": "Secrets in environment variables leak into dumps and child processes"
+    },
+    "CKV_K8S_37": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0003",
+      "title": "Minimize the admission of containers with capabilities assigned",
+      "why": "Capabilities not dropped, Trivy's same check"
+    },
+    "CKV_K8S_38": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure that Service Account Tokens are only mounted where necessary",
+      "why": "A mounted service account token gives a compromised pod API access"
+    },
+    "CKV_K8S_39": {
+      "severity": "HIGH",
+      "basis": "trivy:KSV-0005",
+      "title": "Do not use the CAP_SYS_ADMIN linux capability",
+      "why": "CAP_SYS_ADMIN, Trivy's same check"
+    },
+    "CKV_K8S_40": {
+      "severity": "LOW",
+      "basis": "trivy:KSV-0020",
+      "title": "Containers should run as a high UID to avoid host conflict",
+      "why": "A low UID, Trivy's same check"
+    },
+    "CKV_K8S_43": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Image should use digest",
+      "why": "A fixed tag without a digest; a latest tag is the medium check (KSV-0013)"
+    },
+    "CKV_K8S_49": {
+      "severity": "CRITICAL",
+      "basis": "trivy:KSV-0044",
+      "title": "Minimize wildcard use in Roles and ClusterRoles",
+      "why": "Wildcards in roles, Trivy's same check"
+    },
+    "CKV_K8S_8": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Liveness Probe Should be Configured",
+      "why": "A liveness probe is operational"
+    },
+    "CKV_K8S_9": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Readiness Probe Should be Configured",
+      "why": "A readiness probe is operational"
+    },
+    "CKV_SECRET_2": {
+      "severity": "CRITICAL",
+      "basis": "rubric",
+      "title": "AWS Access Key",
+      "why": "An AWS access key in a file, as Trivy rates AWS keys in user data (AWS-0029)"
+    },
+    "CKV_SECRET_6": {
+      "severity": "HIGH",
+      "basis": "kics:487f4be7",
+      "title": "Base64 High Entropy String",
+      "why": "A probable secret, as KICS rates a generic password"
+    },
+    "CKV_TF_1": {
+      "severity": "LOW",
+      "basis": "rubric",
+      "title": "Ensure Terraform module sources use a commit hash",
+      "why": "A module pinned by tag rather than commit; like an image without a digest"
+    },
+    "CKV_TF_2": {
+      "severity": "MEDIUM",
+      "basis": "rubric",
+      "title": "Ensure Terraform module sources use a tag with a version number",
+      "why": "A module with no version, as Trivy rates an image with no fixed tag (KSV-0013)"
+    }
+  },
+  "references": {
+    "_comment": "The severity each basis rule had when the ratings were drafted: scanner image sha256:83b26daa (Trivy and KICS as pinned there), 2026-11-30. A tool upgrade that changes one is a reason to look at the checkov rules that cite it.",
+    "kics:022f8938": "MEDIUM",
+    "kics:1367dd13": "MEDIUM",
+    "kics:2ade1579": "MEDIUM",
+    "kics:2b1d4935": "MEDIUM",
+    "kics:3e09413f": "LOW",
+    "kics:487f4be7": "HIGH",
+    "kics:574e8d82": "MEDIUM",
+    "kics:59cb3da7": "HIGH",
+    "kics:6797f581": "MEDIUM",
+    "kics:7c25f361": "HIGH",
+    "kics:9c30655c": "LOW",
+    "kics:e055285c": "MEDIUM",
+    "kics:e25b56cd": "MEDIUM",
+    "kics:f0104061": "LOW",
+    "trivy:AWS-0009": "HIGH",
+    "trivy:AWS-0014": "MEDIUM",
+    "trivy:AWS-0015": "HIGH",
+    "trivy:AWS-0016": "HIGH",
+    "trivy:AWS-0017": "LOW",
+    "trivy:AWS-0025": "LOW",
+    "trivy:AWS-0026": "HIGH",
+    "trivy:AWS-0027": "LOW",
+    "trivy:AWS-0028": "HIGH",
+    "trivy:AWS-0030": "HIGH",
+    "trivy:AWS-0031": "HIGH",
+    "trivy:AWS-0033": "LOW",
+    "trivy:AWS-0037": "HIGH",
+    "trivy:AWS-0038": "MEDIUM",
+    "trivy:AWS-0039": "HIGH",
+    "trivy:AWS-0040": "CRITICAL",
+    "trivy:AWS-0041": "CRITICAL",
+    "trivy:AWS-0042": "MEDIUM",
+    "trivy:AWS-0048": "HIGH",
+    "trivy:AWS-0065": "MEDIUM",
+    "trivy:AWS-0066": "LOW",
+    "trivy:AWS-0075": "MEDIUM",
+    "trivy:AWS-0076": "HIGH",
+    "trivy:AWS-0077": "MEDIUM",
+    "trivy:AWS-0079": "HIGH",
+    "trivy:AWS-0080": "HIGH",
+    "trivy:AWS-0086": "HIGH",
+    "trivy:AWS-0087": "HIGH",
+    "trivy:AWS-0089": "LOW",
+    "trivy:AWS-0090": "MEDIUM",
+    "trivy:AWS-0091": "HIGH",
+    "trivy:AWS-0093": "HIGH",
+    "trivy:AWS-0095": "HIGH",
+    "trivy:AWS-0096": "HIGH",
+    "trivy:AWS-0101": "HIGH",
+    "trivy:AWS-0104": "CRITICAL",
+    "trivy:AWS-0107": "HIGH",
+    "trivy:AWS-0124": "LOW",
+    "trivy:AWS-0126": "HIGH",
+    "trivy:AWS-0128": "HIGH",
+    "trivy:AWS-0131": "HIGH",
+    "trivy:AWS-0132": "HIGH",
+    "trivy:AWS-0133": "LOW",
+    "trivy:AWS-0143": "LOW",
+    "trivy:AWS-0162": "LOW",
+    "trivy:AWS-0164": "HIGH",
+    "trivy:AWS-0176": "MEDIUM",
+    "trivy:AWS-0177": "MEDIUM",
+    "trivy:AWS-0178": "MEDIUM",
+    "trivy:AWS-0180": "HIGH",
+    "trivy:AWS-0343": "MEDIUM",
+    "trivy:GCP-0051": "LOW",
+    "trivy:GCP-0059": "MEDIUM",
+    "trivy:GCP-0061": "HIGH",
+    "trivy:IACP-0001": "HIGH",
+    "trivy:KSV-0001": "MEDIUM",
+    "trivy:KSV-0003": "LOW",
+    "trivy:KSV-0005": "HIGH",
+    "trivy:KSV-0006": "HIGH",
+    "trivy:KSV-0008": "HIGH",
+    "trivy:KSV-0009": "HIGH",
+    "trivy:KSV-0010": "HIGH",
+    "trivy:KSV-0011": "LOW",
+    "trivy:KSV-0012": "MEDIUM",
+    "trivy:KSV-0013": "MEDIUM",
+    "trivy:KSV-0014": "HIGH",
+    "trivy:KSV-0015": "LOW",
+    "trivy:KSV-0016": "LOW",
+    "trivy:KSV-0017": "HIGH",
+    "trivy:KSV-0018": "LOW",
+    "trivy:KSV-0020": "LOW",
+    "trivy:KSV-0022": "MEDIUM",
+    "trivy:KSV-0024": "HIGH",
+    "trivy:KSV-0030": "LOW",
+    "trivy:KSV-0044": "CRITICAL",
+    "trivy:KSV-0110": "LOW",
+    "trivy:KSV-0118": "HIGH"
+  }
+}

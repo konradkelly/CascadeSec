@@ -69,6 +69,10 @@ def build_parser():
     scan.add_argument("--fail-on", choices=scanning.FAIL_ON, default="high",
                       help="exit 1 when a finding is at or above this severity (default high); "
                            "`any` includes findings with no severity, which is all of checkov's")
+    scan.add_argument("--unrated", choices=scanning.UNRATED, default="ignore",
+                      help="findings with no severity (all of checkov's): `ignore` leaves them out of "
+                           "--fail-on and counts them in the verdict (default), `count` fails on them "
+                           "at any threshold")
     scan.add_argument("--allow-scan-errors", action="store_true",
                       help="report the findings' result even when the scan was incomplete")
     scan.add_argument("--image", help="the scanner image (default: $CASCADESEC_SCANNER_IMAGE, "
@@ -102,6 +106,9 @@ def build_parser():
     hk.add_argument("files", nargs="*", help="the changed files, relative to the repository root")
     hk.add_argument("--fail-on", choices=scanning.FAIL_ON, default="high",
                     help="block when a finding is at or above this severity (default high)")
+    hk.add_argument("--unrated", choices=scanning.UNRATED, default="ignore",
+                    help="findings with no severity (all of checkov's): `ignore` (default) or `count`, "
+                         "as for scan")
     hk.add_argument("--allow-scan-errors", action="store_true",
                     help="do not block on a changed file that failed to parse")
     hk.add_argument("--baseline", metavar="FILE",
@@ -310,7 +317,8 @@ def cmd_scan(args, ctx):
         before = pending.result() if pending else None
     result, held_back, baselined = _hold_back(args, result, image_ref, settings, path, document, changes,
                                               before)
-    summary = {**scanning.summarise(result, args.path, image_ref, args.fail_on, args.allow_scan_errors),
+    summary = {**scanning.summarise(result, args.path, image_ref, args.fail_on, args.allow_scan_errors,
+                                    args.unrated),
                **held_back}
     sarif_text = _sarif(args, ctx, summary, baselined) if args.format == "sarif" else None
     if args.output:
@@ -631,6 +639,7 @@ def cmd_hook(args, ctx):
     image_ref = scanning.image(args.image, ctx.env)
     summary = hook.run(args.files, root, image_ref, args.fail_on, args.allow_scan_errors,
                        path if os.path.isfile(path) else None, skips=settings.skip_apps, run=ctx.run,
+                       unrated=args.unrated,
                        in_image=ctx.env.get("CASCADESEC_IN_IMAGE") == "1", env=ctx.env)
     return {**summary, "path": ".", "_exit": summary["exit_code"]}
 

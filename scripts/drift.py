@@ -68,6 +68,7 @@ SCANNER_INPUTS = (
     "lambda/iac-scanner/checks",
     "lambda/iac-scanner/handler.py",
     "lambda/iac-scanner/local_main.py",
+    "corpus/checkov_severity.json",
     "corpus/frameworks",
     "corpus/rule_mappings.json",
 )

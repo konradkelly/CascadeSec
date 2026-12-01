@@ -60,3 +60,23 @@ def test_a_committed_fix_names_its_commit():
                             "committed": {"sha": "c0ffee1234567890", "request_id": "r1", "at": "t"}})
 
     assert "Committed in c0ffee1" in out
+
+
+def test_a_severity_cascadesec_rated_says_so():
+    stream = io.StringIO()
+    render.show({
+        "pr_id": "gh-1-2",
+        "finding": {"finding_id": "f1", "source": "checkov", "rule_id": "CKV_AWS_24", "file": "sg.tf",
+                    "line_range": [1, 3], "severity": "HIGH", "severity_source": "cascadesec",
+                    "status": "mapped", "control_mappings": []},
+        "unmet_prerequisites": [], "events": [],
+    }, render.Out(stream))
+    assert "HIGH (CascadeSec's rating; checkov rates none)" in stream.getvalue()
+
+
+def test_the_rated_wording_matches_the_dashboard():
+    import pathlib
+    import re
+    tsx = (pathlib.Path(__file__).parents[2] / "dashboard" / "src" / "components" / "SeverityBadge.tsx").read_text(encoding="utf-8")
+    body = tsx.split("export const RATED_BY_CASCADESEC =")[1].split("\n\n")[0]
+    assert "".join(re.findall(r'"([^"]*)"', body)) == render.RATED_BY_CASCADESEC
