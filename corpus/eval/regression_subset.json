@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "The regression subset (docs/completion.md phase 2 step 4): eval cases run through the deployed pipeline before merging any change to a prompt, a model id, the corpus or a gate, scored and compared with the last run by run_regression.py, which says how.",
+    "These are the 11 cases remediation was compared on from 2026-11-21 (fixcmp-20261121-opus5, -opus55, fixcmp-20261122-sonnet55) and that phase 2 step 2 ran three times (fixeval-20261122-sub-2, -sub-3), recovered from those stored runs. They cover all six languages the pipeline remediates and the judgement calls a gate has to hold: open SSH and RDP, full admin, a wildcard role, a literal secret.",
+    "Changing the list breaks the comparison with every earlier run: save a new last (run_regression.py --save) in the same pull request."
+  ],
+  "cases": [
+    "arm-nsg-rdp-from-anywhere",
+    "bicep-nsg-ssh-from-anywhere",
+    "cfn-sg-open-ingress",
+    "iam-policy-document-full-admin",
+    "k8s-literal-secret-in-env",
+    "k8s-privileged-container",
+    "k8s-rbac-wildcard-role",
+    "kms-no-rotation",
+    "opentofu-encryption-block",
+    "rds-literal-password",
+    "sg-ssh-from-anywhere"
+  ]
+}
