@@ -502,3 +502,40 @@ def test_the_receiver_and_the_gateway_agree_on_the_check_run():
             for name in ("CHECK_NAME", "DRAFT_FIXES_ACTION", "COMMIT_FIXES_ACTION")
         )
     assert len(set(values.values())) == 1, values
+
+
+# ---------- checkov_severity.json ----------
+#
+# checkov rates none of its findings offline, so a --fail-on gate left all
+# of them out. The scanner rates them from this file (iac-scanner
+# _checkov_ratings). A rule it does not list stays UNKNOWN.
+
+SEVERITY_LEVELS = {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
+CHECKOV_SEVERITY = json.loads((CORPUS / "checkov_severity.json").read_text(encoding="utf-8"))
+
+
+def test_every_checkov_rule_the_corpus_knows_is_rated():
+    mappings = json.loads((CORPUS / "rule_mappings.json").read_text(encoding="utf-8"))
+    known = {k.split(":", 1)[1] for k in [*mappings["mappings"], *mappings["unmapped"]]
+             if k.startswith("checkov:")}
+    assert sorted(known - set(CHECKOV_SEVERITY["ratings"])) == []
+
+
+def test_each_rating_is_a_level_with_a_basis_and_a_reason():
+    for rule, r in CHECKOV_SEVERITY["ratings"].items():
+        assert r["severity"] in SEVERITY_LEVELS, rule
+        assert r["basis"] == "rubric" or re.fullmatch(r"(trivy:[A-Z]+-\d{4}|kics:[0-9a-f]{8})", r["basis"]), rule
+        assert r["title"].strip() and r["why"].strip(), rule
+
+
+def test_a_borrowed_rating_is_the_rating_it_borrows():
+    """The point of a basis is that the gate treats the same check alike
+    whichever tool reports it, so a rating that drifts from its basis is
+    the inconsistency this file exists to remove."""
+    refs = {k: v for k, v in CHECKOV_SEVERITY["references"].items() if not k.startswith("_")}
+    assert set(refs.values()) <= SEVERITY_LEVELS
+    for rule, r in CHECKOV_SEVERITY["ratings"].items():
+        if r["basis"] != "rubric":
+            assert refs.get(r["basis"]) == r["severity"], f"{rule}: {r['basis']} is {refs.get(r['basis'])}"
+    cited = {r["basis"] for r in CHECKOV_SEVERITY["ratings"].values()} - {"rubric"}
+    assert set(refs) == cited, "a reference nothing cites, or a basis with no reference"

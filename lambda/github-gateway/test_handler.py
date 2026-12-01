@@ -533,6 +533,19 @@ def test_summary_says_why_a_verified_fix_was_left_out():
     assert "`CKV_AWS_24` not posted -- drafted on top of a fix held for review" in summary
 
 
+def test_every_summary_says_the_check_is_report_only():
+    """Neutral alone reads as nothing wrong; the summary says it never
+    blocks, and _complete is what keeps that true."""
+    state = {"pr_id": "p", "github": GITHUB, "fetch": {"kept_count": 1}, "scan": {}}
+    for remediate in (True, False):
+        summary = handler.build_summary(state=state, findings=[], on_added=[], posted=[], held=[],
+                                        remediate=remediate, offer_fixes=not remediate, trigger="push")
+        assert summary.splitlines()[2] == handler.REPORT_ONLY
+    with patch.object(handler, "_request") as request:
+        handler._complete("/check", "tok", "t", "s")
+    assert request.call_args.args[3]["conclusion"] == "neutral"
+
+
 def test_summary_says_what_a_posted_fix_passed_and_what_it_did_not_show():
     """A pass is a clean rescan and no gate; the gates hold only what the
     model states (docs/completion.md phase 1 step 6)."""
@@ -883,6 +896,15 @@ def test_a_finding_without_lines_is_counted_not_annotated(line_range):
 def test_annotation_title_leaves_out_a_severity_the_scanner_did_not_give():
     assert handler.annotation(_finding("1", 2, severity="UNKNOWN"))["title"] == "R1"
     assert handler.annotation(_finding("1", 2, severity="HIGH"))["title"] == "R1 (high)"
+
+
+def test_an_annotation_says_when_the_severity_is_cascadesecs_rating():
+    rated = {**_finding("1", 2, severity="HIGH"), "source": "checkov", "severity_source": "cascadesec"}
+    a = handler.annotation(rated)
+    assert a["title"] == "R1 (high, rated by CascadeSec)"
+    assert a["annotation_level"] == "failure"
+    assert "CascadeSec's rating: checkov rates none" in a["message"]
+    assert "rated by CascadeSec" not in handler.annotation(_finding("1", 2))["title"]
 
 
 # ======================================================================

@@ -76,6 +76,17 @@ def test_a_baselined_finding_in_a_changed_file_does_not_block(repo):
     assert json.loads(out)["baselined_count"] == 1
 
 
+def test_unrated_findings_do_not_block_unless_asked(repo):
+    """C13: the hook leaves findings with no severity out by default, as
+    scan does, and blocks on them with --unrated count."""
+    unrated = finding("u", "s3.tf", severity="UNKNOWN")
+    code, out = run(["--format", "json", "hook", "s3.tf"], repo, FakeDocker([unrated]))
+    assert (code, json.loads(out)["unrated_count"]) == (0, 1)
+
+    code, out = run(["--format", "json", "hook", "--unrated", "count", "s3.tf"], repo, FakeDocker([unrated]))
+    assert (code, json.loads(out)["unrated"]) == (1, "count")
+
+
 def test_a_changed_file_that_does_not_parse_blocks(repo):
     code, _ = run(["hook", "bad.tf"], repo, FakeDocker(errors=["bad.tf", "untouched.tf"]))
     assert code == 3

@@ -143,8 +143,18 @@ incomplete rather than clean.
 Exit codes: 0 nothing at or above `--fail-on` (default `high`), 1 findings
 at or above it, 3 incomplete (a file did not parse, or an app was not run;
 `--allow-scan-errors` reports the findings' result instead), 2 usage or no
-Docker, 4 the scanner image failed. Checkov rates no severity, so its
-findings count only with `--fail-on any`.
+Docker, 4 the scanner image failed.
+
+**What the default enforces.** `--fail-on high` fails on findings rated
+critical or high. Checkov rates none of its own findings, so CascadeSec
+rates checkov's rules (`corpus/checkov_severity.json`) and marks that
+rating with `*`. The file rates the checkov rules seen to fire on
+CascadeSec's test code, 225 of the 1,243 the scanner runs. A finding
+nobody has rated, from one of the others, is left out by default, and
+the verdict says how many:
+`--unrated count` fails on those at any threshold, and `--fail-on any`
+fails on every finding. The pre-commit hook takes the same two flags with
+the same defaults.
 
 ### As SARIF, for GitHub Code Scanning and SARIF viewers
 
@@ -215,7 +225,7 @@ repos:
     rev: <a release tag or commit>
     hooks:
       - id: cascadesec-docker      # needs only Docker
-        # args: [--fail-on, medium]
+        # args: [--fail-on, medium]          # or [--unrated, count] for checkov's
       # or - id: cascadesec        # runs the installed CLI
 ```
 

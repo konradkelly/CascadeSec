@@ -111,6 +111,10 @@ def test_a_missing_directory_is_a_usage_error_before_docker(tmp_path, monkeypatc
     (image_result([HIGH]), [], 1),
     (image_result([LOW, UNRATED]), [], 0),                      # nothing at or above high
     (image_result([UNRATED]), ["--fail-on", "any"], 1),         # any counts the unrated
+    (image_result([LOW, UNRATED]), ["--unrated", "count"], 1),  # C13: counted when asked
+    (image_result([LOW, UNRATED]), ["--unrated", "ignore"], 0),
+    (image_result([UNRATED]), ["--fail-on", "none", "--unrated", "count"], 0),  # none is none
+    (image_result([{**LOW, "severity": "INFO"}]), ["--unrated", "count"], 0),  # INFO is rated
     (image_result([HIGH]), ["--fail-on", "none"], 0),
     (image_result([LOW]), ["--fail-on", "low"], 1),
     (image_result([], scan_errors=["bad.tf"]), [], 3),
@@ -133,6 +137,8 @@ def test_json_is_the_images_result_plus_the_decision(tmp_path, monkeypatch):
                  FakeDocker(image_result([HIGH, UNRATED])), monkeypatch=monkeypatch)
     result = json.loads(out)
     assert (result["fail_on"], result["failing_count"], result["exit_code"]) == ("high", 1, 1)
+    # The policy and what it left out are in the record, not only the table.
+    assert (result["unrated"], result["unrated_count"]) == ("ignore", 1)
     assert result["findings"][0]["candidates"][0]["control_id"] == "2.1.5"
     assert not any(k.startswith("_") for k in result)
 
@@ -167,3 +173,26 @@ def test_version_names_the_scanner_image(tmp_path):
     code, out = run(["--format", "json", "version"], tmp_path, FakeDocker(),
                     env={"CASCADESEC_SCANNER_IMAGE": "cascadesec-scanner:local"})
     assert json.loads(out)["scanner_image"] == "cascadesec-scanner:local"
+
+
+def test_the_verdict_says_what_the_unrated_policy_did(tmp_path, monkeypatch):
+    """C13: the default leaves findings with no severity out of the verdict,
+    and says how many and how to include them; --unrated count says it
+    counted them."""
+    def verdict(argv):
+        _, out = run(["--format", "table", "scan", str(tmp_path), *argv], tmp_path,
+                     FakeDocker(image_result([LOW, UNRATED])), monkeypatch=monkeypatch)
+        return " ".join(out.split())
+
+    assert ("1 with no severity (checkov rates none) left out: --unrated count or --fail-on any "
+            "includes them") in verdict([])
+    counted = verdict(["--unrated", "count"])
+    assert "Exit 1: 1 finding at or above --fail-on high, counting 1 with no severity (--unrated count)" in counted
+
+
+def test_the_table_marks_a_severity_cascadesec_rated(tmp_path, monkeypatch):
+    rated = {**UNRATED, "rule_id": "CKV_AWS_24", "severity": "HIGH", "severity_source": "cascadesec"}
+    _, out = run(["--format", "table", "scan", str(tmp_path)], tmp_path,
+                 FakeDocker(image_result([rated])), monkeypatch=monkeypatch)
+    assert "HIGH*" in out
+    assert "* CascadeSec's rating: checkov rates none" in " ".join(out.split())

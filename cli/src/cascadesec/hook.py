@@ -81,7 +81,7 @@ def scan_in_image(root, dirs):
 
 
 def run(files, root, image_ref, fail_on, allow_scan_errors, baseline_path, skips=(), run=None,
-        which=None, in_image=False, env=None):
+        which=None, in_image=False, env=None, unrated="ignore"):
     """The summary `scan` would print for these files, with its exit code."""
     staged = staged_paths(files, root)
     if not staged:
@@ -128,7 +128,7 @@ def run(files, root, image_ref, fail_on, allow_scan_errors, baseline_path, skips
         scoped = {**scoped, "findings": brought["findings"]}
     kept, suppressed, _ = baseline.apply(scoped.get("findings") or [], document)
     scoped = {**scoped, "findings": kept}
-    summary = scanning.summarise(scoped, root, image_ref, fail_on, allow_scan_errors)
+    summary = scanning.summarise(scoped, root, image_ref, fail_on, allow_scan_errors, unrated)
     return {
         **summary,
         "hook_files": sorted(staged),

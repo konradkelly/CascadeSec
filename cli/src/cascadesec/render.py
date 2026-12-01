@@ -18,6 +18,7 @@ import textwrap
 from datetime import datetime
 
 from cascadesec import review
+from cascadesec import scan as scanning
 
 _RESET = "\033[0m"
 _STYLES = {"bold": "1", "dim": "2", "red": "31", "green": "32", "yellow": "33", "cyan": "36"}
@@ -61,9 +62,25 @@ class Out:
             self.line(prefix + "  ".join(str(c).ljust(w) for c, w in zip(row, widths)).rstrip())
 
 
+# checkov rates none of its findings; the scanner rates the checkov rules
+# corpus/checkov_severity.json lists and says so. Same words as the
+# dashboard's SeverityBadge.
+RATED_BY_CASCADESEC = ("CascadeSec's rating: checkov rates none of its findings, so this rule's "
+                       "severity comes from corpus/checkov_severity.json")
+
+
+def _rated(finding):
+    return isinstance(finding, dict) and finding.get("severity_source") == "cascadesec"
+
+
 def _severity(finding_or_severity):
     s = finding_or_severity.get("severity") if isinstance(finding_or_severity, dict) else finding_or_severity
-    return (s or "-").upper()
+    return (s or "-").upper() + ("*" if _rated(finding_or_severity) else "")
+
+
+def _rated_footnote(findings, out, indent=2):
+    if any(_rated(f) for f in findings):
+        out.wrap(out.style("* " + RATED_BY_CASCADESEC, "dim"), indent=indent)
 
 
 def _rule(finding):
@@ -112,6 +129,7 @@ def findings(result, out):
             rows.append([f["finding_id"], review.status_label(f),
                          _severity(f), _rule(f), review.location(f), ", ".join(notes)])
         out.table(["ID", "STATUS", "SEVERITY", "RULE", "LOCATION", "NOTES"], rows)
+        _rated_footnote(group, out)
 
     groups = review.group_unmapped(shown)
     if groups:
@@ -154,7 +172,8 @@ def show(result, out):
     if review.cdk_source(f):
         facts.append(("Synthesized into", f["file"]))
     facts += [
-        ("Severity", _severity(f)),
+        ("Severity", _severity(f).rstrip("*") + (" (CascadeSec's rating; checkov rates none)"
+                                                  if _rated(f) else "")),
         ("Status", review.status_label(f)),
         ("Self-check", verdict + (f" ({detail})" if detail else "")),
     ]
@@ -475,6 +494,7 @@ def scan_result(result, out):
         rows = [[_severity(f), _rule(f), review.location(f), _candidates_cell(f)
                  + ("  (detection only)" if f.get("detection_only") else "")] for f in findings]
         out.table(["SEVERITY", "RULE", "LOCATION", "CANDIDATES"], rows, indent=0)
+        _rated_footnote(findings, out, indent=0)
         out.line()
         out.wrap("Candidates are the controls a remote scan chooses among, not its choice: the "
                  "citation, and any fix, need the pipeline.", indent=0)
@@ -507,9 +527,12 @@ def scan_result(result, out):
     else:
         verdict = f"nothing at or above --fail-on {result['fail_on']}"
     if result["fail_on"] in ("critical", "high", "medium", "low"):
-        unrated = sum(1 for f in findings if (f.get("severity") or "UNKNOWN").upper() == "UNKNOWN")
-        if unrated:
-            verdict += f"; {unrated} with no severity (checkov rates none) count only with --fail-on any"
+        unrated = sum(1 for f in findings if scanning.is_unrated(f))
+        if unrated and result.get("unrated", "ignore") == "count":
+            verdict += f", counting {unrated} with no severity (--unrated count)"
+        elif unrated:
+            verdict += (f"; {unrated} with no severity (checkov rates none) left out: "
+                        "--unrated count or --fail-on any includes them")
     out.wrap(out.style(f"Exit {code}: {verdict}.", "bold"), indent=0)
 
 

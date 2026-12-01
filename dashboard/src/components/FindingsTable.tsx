@@ -119,7 +119,7 @@ export function FindingsTable({
                   <code>{formatLocation(finding)}</code>
                 </td>
                 <td>
-                  <SeverityBadge severity={finding.severity} />
+                  <SeverityBadge severity={finding.severity} source={finding.severity_source} />
                 </td>
                 <td>
                   <SelfCheckBadge proposedFix={finding.proposed_fix} targetType={finding.target_type} />

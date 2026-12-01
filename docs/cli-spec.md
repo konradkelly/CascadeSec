@@ -65,6 +65,7 @@ Common flags:
 | `--format` | `table` on a TTY, else `json` | `table`, `json`, `sarif` |
 | `--output FILE` | stdout | where `--format` output goes; the table still prints |
 | `--fail-on` | `high` | `critical`, `high`, `medium`, `low`, `any`, `none` (§5) |
+| `--unrated` | `ignore` | `count` fails on findings with no severity, all of checkov's, at any threshold (§5) |
 | `--baseline FILE` | `.cascadesec-baseline.json` if present | findings to ignore (§6) |
 | `--project`, `--ref` | from config, then git | form `pr_id = cli-<project>-<ref>` (integrations §3.1) |
 | `--changed-only REV` | off | report only findings in files changed since `REV` |
@@ -393,6 +394,29 @@ argument is about suggestions. Detection is deterministic, and a gate on
 it is what every scanner CLI offers. The baseline (§6) is what makes the
 default usable on an existing repository.
 
+**Checkov's findings are rated by CascadeSec** (D13, completion C16).
+Checkov rates none of its findings offline: its ratings come from Prisma
+Cloud's API. Over the eval cases and the pinned repositories on
+2026-11-30 that was 1,696 of 3,153 findings, against 312 rated critical
+or high, so `--fail-on high` judged half of what it found on nothing.
+`corpus/checkov_severity.json` now rates every checkov rule the corpus
+knows or that fired there, 225 of them. A rule Trivy or KICS checks the
+same way takes that tool's rating, so the gate treats the same check alike
+whichever tool reports it, and the rest follow a four-level rubric in the
+file. The scanner applies the rating and records `severity_source:
+"cascadesec"`, and every surface marks it as ours. On those findings,
+318 of the 1,696 become critical or high.
+
+**What is still unrated is left out unless asked for** (D12, completion
+C13): a finding from a checkov rule the file does not rate. It rates
+the rules seen to fire on the eval cases and the pinned repositories, 225
+of the 1,243 checks the scanner's Checkov runs (counted 2026-11-30); the
+rest are completion phase 4 step 6. Trivy and KICS rate every finding. Counting unrated ones blindly would block Checkov's hygiene, such as
+default namespace and image digests, which `high` lets through when Trivy
+rates the same thing below high. So `scan` and the hook leave them out by
+default and the verdict says how many; `--unrated count` fails on them at
+any threshold, and `--fail-on any` on every finding.
+
 ## 6. Baseline
 
 PugetScope carries 566 findings. A gate that fails on all of them will be
@@ -657,6 +681,8 @@ to protect yet.
 | D9 | Review commands in the CLI at all (§10) | Proposed 2026-10-13: thin over existing routes; the API keeps every rule |
 | D10 | CDK, Pulumi and Helm locally: report (stage 1), then Helm (stage 2), then synth (stage 3) (§3.5) | Proposed 2026-10-13: stage 1 ships with local mode. Stages 2 and 3 wait for demand |
 | D11 | Local synth fetches from public npm behind an explicit `--synth`, rather than reusing the host's `node_modules` (§3.5) | Proposed: a host's native binaries don't run in a Linux container |
+| D12 | Findings with no severity: `--unrated ignore` by default in `scan` and the hook, `count` on request (§5) | **Accepted 2026-11-30** (Konrad, `docs/completion.md` C13), from the count in §5 |
+| D13 | Checkov's rules rated by CascadeSec in `corpus/checkov_severity.json`, applied by the scanner and marked as ours (§5) | **Accepted 2026-11-30** (Konrad, `docs/completion.md` C16); every rating reviewed on PR #95 |
 
 ## 13. Build order
 

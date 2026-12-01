@@ -79,37 +79,62 @@ def run_scanner(path, image_ref, run=None, which=None, command=None):
         raise CliError("the scanner image printed something other than its JSON result", SERVICE) from None
 
 
-def failing(findings, fail_on):
-    """Findings at or above --fail-on. `any` counts every finding, including
-    the ones with no severity -- which is all of checkov's, so `high`
-    (the default) gates on Trivy's and KICS's severities alone."""
+# What a threshold does with a finding that has no severity (§5, completion
+# C13). Checkov rates none of its findings offline, so the scanner rates
+# checkov rules from corpus/checkov_severity.json (C16). That file rates
+# the 225 rules seen to fire on the eval cases and the pinned repositories,
+# not the 1,018 other checks the scanner's Checkov runs (completion phase 4
+# step 6); one of those, on code unlike the corpus, is left unrated.
+# Counting those blindly would block on hygiene the way counting all of
+# checkov's would have: over
+# the eval cases and the pinned repositories, before the ratings, 518 of
+# 1,696 sat in files with nothing critical or high, mostly default
+# namespaces and image digests. So the default leaves them out, and says
+# how many, and --unrated count includes them. `--fail-on any` counts them
+# whatever this says.
+UNRATED = ("ignore", "count")
+
+
+def is_unrated(finding):
+    """No severity: checkov's, written UNKNOWN by the scanner. KICS's INFO
+    is a severity, the lowest, not an absence of one."""
+    return (finding.get("severity") or "UNKNOWN").upper() == "UNKNOWN"
+
+
+def failing(findings, fail_on, unrated="ignore"):
+    """Findings at or above --fail-on, and those with no severity if
+    --unrated count. `any` counts every finding."""
     if fail_on == "none":
         return []
     if fail_on == "any":
         return list(findings)
     floor = SEVERITY_RANK[fail_on]
     return [f for f in findings
-            if SEVERITY_RANK.get((f.get("severity") or "").lower(), 99) <= floor]
+            if SEVERITY_RANK.get((f.get("severity") or "").lower(), 99) <= floor
+            or (unrated == "count" and is_unrated(f))]
 
 
-def exit_code(result, fail_on, allow_scan_errors=False):
+def exit_code(result, fail_on, allow_scan_errors=False, unrated="ignore"):
     """§5: 3 (incomplete) over 1 (findings at or above --fail-on) over 0.
     A clean result with a file that did not parse, or an app that was not
     run, is not clean. --allow-scan-errors downgrades 3 to the 0/1 result."""
     incomplete = bool(result.get("scan_errors") or result.get("unscanned_apps"))
     if incomplete and not allow_scan_errors:
         return INCOMPLETE
-    return REFUSED if failing(result.get("findings") or [], fail_on) else OK
+    return REFUSED if failing(result.get("findings") or [], fail_on, unrated) else OK
 
 
-def summarise(result, path, image_ref, fail_on, allow_scan_errors):
+def summarise(result, path, image_ref, fail_on, allow_scan_errors, unrated="ignore"):
     """The image's result plus what the CLI decided, for --format json."""
-    gate = failing(result.get("findings") or [], fail_on)
+    findings = result.get("findings") or []
+    gate = failing(findings, fail_on, unrated)
     return {
         **result,
         "path": path,
         "scanner_image": image_ref,
         "fail_on": fail_on,
+        "unrated": unrated,
+        "unrated_count": sum(1 for f in findings if is_unrated(f)),
         "failing_count": len(gate),
-        "exit_code": exit_code(result, fail_on, allow_scan_errors),
+        "exit_code": exit_code(result, fail_on, allow_scan_errors, unrated),
     }

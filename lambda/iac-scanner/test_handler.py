@@ -1817,3 +1817,57 @@ def test_an_empty_prefix_is_allowed_when_asked(_download):
                    "preserved_count": 0, "no_longer_detected_count": 0}
     with pytest.raises(ValueError, match="no IaC files"):
         handler.handler({"pr_id": "p", "s3_prefix": "scans/p/"}, None)
+
+
+# ---------- checkov's severities, from the corpus ----------
+#
+# checkov rates none of its findings offline, so a gate on severity left
+# all of them out. corpus/checkov_severity.json rates each rule, and the
+# finding says the rating is ours.
+
+def _checkov_check(rule_id, severity=None):
+    return {"check_id": rule_id, "check_name": rule_id, "resource": "aws_s3_bucket.b",
+            "file_path": "/main.tf", "file_line_range": [1, 3], "severity": severity}
+
+
+def test_a_rated_checkov_rule_takes_the_corpus_severity_and_says_whose():
+    [finding] = handler._normalize_checkov(_checkov_report([_checkov_check("CKV_AWS_24")]), "pr-1")
+    assert (finding["severity"], finding["severity_source"]) == ("HIGH", "cascadesec")
+
+
+def test_an_unrated_checkov_rule_stays_unknown():
+    [finding] = handler._normalize_checkov(_checkov_report([_checkov_check("CKV_NOT_A_RULE")]), "pr-1")
+    assert finding["severity"] == "UNKNOWN"
+    assert "severity_source" not in finding
+
+
+def test_checkovs_own_severity_wins_over_ours():
+    """With a Prisma key checkov rates its findings; that rating is the
+    tool's, and nothing calls it ours."""
+    [finding] = handler._normalize_checkov(_checkov_report([_checkov_check("CKV_AWS_24", "low")]), "pr-1")
+    assert finding["severity"] == "LOW"
+    assert "severity_source" not in finding
+
+
+@patch.object(handler, "dynamodb")
+def test_the_record_keeps_whose_rating_it_is_and_drops_it_when_the_tool_rates(mock_dynamodb):
+    ours = _finding("f1", source="checkov", rule_id="CKV_AWS_24", severity_source="cascadesec")
+    tools = _finding("f2", source="trivy")
+    mock_table, _, _ = _write(mock_dynamodb, [ours, tools])
+
+    rated = _update_for(mock_table, "f1")
+    assert "severity_source = :severity_source" in rated["UpdateExpression"]
+    assert rated["ExpressionAttributeValues"][":severity_source"] == "cascadesec"
+    plain = _update_for(mock_table, "f2")
+    assert plain["UpdateExpression"].endswith("REMOVE no_longer_detected, iac_type, severity_source")
+
+
+def test_without_the_ratings_file_checkov_findings_stay_unknown(monkeypatch, caplog):
+    """A mis-built image must not stop the scan: UNKNOWN is the honest
+    severity for a finding nobody rated, and the log says why."""
+    monkeypatch.setattr(handler, "_checkov_severity", None)
+    monkeypatch.setattr(handler.os.path, "isfile", lambda path: False)
+    [finding] = handler._normalize_checkov(_checkov_report([_checkov_check("CKV_AWS_24")]), "pr-1")
+    assert finding["severity"] == "UNKNOWN"
+    assert "no checkov_severity.json" in caplog.text
+    monkeypatch.setattr(handler, "_checkov_severity", None)

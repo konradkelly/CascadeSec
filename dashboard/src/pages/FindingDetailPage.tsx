@@ -202,7 +202,7 @@ export function FindingDetailPage() {
           </p>
         </div>
         <div className="finding-header__badges">
-          <SeverityBadge severity={finding.severity} />
+          <SeverityBadge severity={finding.severity} source={finding.severity_source} />
           <StatusBadge status={finding.status} proposedFix={finding.proposed_fix} />
           <SelfCheckBadge proposedFix={finding.proposed_fix} targetType={finding.target_type} />
         </div>

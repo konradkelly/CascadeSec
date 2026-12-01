@@ -82,11 +82,14 @@ COPY handler.py ${LAMBDA_TASK_ROOT}/
 COPY local_main.py ${LAMBDA_TASK_ROOT}/
 # The control corpus, for local mode's candidate controls (docs/cli-spec.md
 # §3.3): the same rule_mappings.json and framework files mapping-agent
-# reads from S3, at the version this image was built from. It sits outside
+# reads from S3, at the version this image was built from, and
+# checkov_severity.json, which the scanner itself reads to rate checkov's
+# findings (handler.py _checkov_ratings), here and in the Lambda. It sits outside
 # this directory, so it arrives as a named build context; build-image.sh
 # passes it, and a plain `docker build` needs it too:
 #   docker build --build-context corpus=../../corpus .
 COPY --from=corpus rule_mappings.json /opt/corpus/
+COPY --from=corpus checkov_severity.json /opt/corpus/
 COPY --from=corpus frameworks/ /opt/corpus/frameworks/
 
 CMD ["handler.handler"]
