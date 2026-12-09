@@ -494,8 +494,11 @@ claim that the deployed system contradicts.
    runs of the `required_elsewhere` gate as merged, scored on the 11
    cases. `#95` changed what remediation reads, since a checkov finding's
    severity is in its prompt and orders its drafts, and it merged without
-   a subset run. The first run on the deployed stack is that check, made
-   late, and becomes the last.
+   a subset run. **First run 2026-12-09** on `main` at `cb6ea58`, after
+   `drift.py` reported no drift: that check, made late, for $1.77. Nothing
+   fell outside the last's range (8, 9 and 8 passed against 10, 7 and 11;
+   every labelled finding mapped right; no suppression, deletion or
+   invalid Terraform). Its three runs are now the last. Done when merged.
 5. **Mapping as a lookup** (C10, C11). Step 1 found that mapping-agent's
    pick never decides anything: since `123b79f` the corpus offers each rule
    only controls that are right for every finding it raises, so all the
