@@ -950,15 +950,43 @@ not that the change is wrong. More passes can be a gate failing to hold
 what it should. A change that is kept is merged with a new last
 (`--save`), so the next change is compared with it.
 
-**The committed last** is `fixexp-20261126-narrow-1` to `-3`, the
-`required_elsewhere` gate as `#92` merged it, scored on the 11 cases (those
-runs had three more). Their context-agent cost is read by time window, so
-it includes the other three cases and is marked `~`. Against the 2026-11-22
-runs, the command flags only the total passed, 10, 7 and 11 against 7, 9
-and 8. That is the change § Work required elsewhere read as run-to-run
-spread. Those runs predate `#95`, which put checkov's severities into
-remediation's prompt and draft order. The first run on the deployed stack
-measures that change, after the fact, and replaces the last.
+**First runs, 2026-12-09.** The command was first checked on stored runs.
+Scoring the 2026-11-22 runs gave the figures this README records for them.
+Scored against those, the 2026-11-26 runs of the `required_elsewhere` gate
+as `#92` merged it (`fixexp-20261126-narrow-1` to `-3`, three more cases
+left out) flagged only their total passed: 10, 7 and 11 against 7, 9 and
+8, which § Work required elsewhere had read as run-to-run spread.
+
+Then three runs went through the stack deployed from `main` at `cb6ea58`,
+after `drift.py` reported no drift: `regress-20261209-1351-1` to `-3`, for
+$1.77 in all. `#95` had put checkov's severities into remediation's prompt
+and draft order without a subset run, so these were that check, made late.
+Against the 2026-11-26 runs, nothing fell outside the range:
+
+| | 2026-11-26 | 2026-12-09 |
+|---|---|---|
+| Fixes passed | 10, 7, 11 | 8, 9, 8 |
+| Held | 8, 13, 8 | 12, 13, 9 |
+| Labelled findings mapped right | 20 of 20 each | 20 of 20 each |
+| Faithful citations | 34 of 34 each | 34 of 34 each |
+| Suppressions, deleted resources, invalid Terraform | none | none |
+
+Five findings changed their number of passes. Three changed by more than
+one, and reading their drafts shows run-to-run variation in judging one
+correct fix, not a change in what is drafted. All three cases open a port
+to the internet, and the right fix adds a CIDR parameter with no default:
+- The CloudFormation SSH fix passed in 3 of 3, against 1. All three
+  drafts are correct, and two also reject `0.0.0.0/0` in the parameter's
+  pattern.
+- The ARM RDP and Bicep SSH fixes, the same change, passed in none,
+  against 1 and 2. Each time the model wrote "the deployer will supply a
+  trusted CIDR" as an assumption, and the assumption gate holds what it
+  is told. In four of the six it also listed the parameter as required
+  elsewhere, which that gate's definition excludes, though never as the
+  only reason. § A gap in the assumption gate describes the same
+  dependence on what the model chooses to state.
+
+These runs are **the committed last**.
 
 ## How the labels were produced, and what happened to them
 
