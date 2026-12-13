@@ -981,10 +981,13 @@ to the internet, and the right fix adds a CIDR parameter with no default:
 - The ARM RDP and Bicep SSH fixes, the same change, passed in none,
   against 1 and 2. Each time the model wrote "the deployer will supply a
   trusted CIDR" as an assumption, and the assumption gate holds what it
-  is told. In four of the six it also listed the parameter as required
-  elsewhere, which that gate's definition excludes, though never as the
-  only reason. § A gap in the assumption gate describes the same
-  dependence on what the model chooses to state.
+  is told. In four of the six it also put the parameter in
+  `required_elsewhere`. That list's definition excludes a required
+  parameter, because a missing one stops the deploy before anything
+  changes. Since that gate holds anything listed, those entries held the
+  fix too, but the assumption held each of them anyway. § A gap in the
+  assumption gate describes the same dependence on what the model
+  chooses to state.
 
 These runs are **the committed last**.
 
