@@ -8,47 +8,56 @@
     {
       "control_id": "3.3.1",
       "title": "Ensure that the Expiration Date is set for all Keys in RBAC Key Vaults",
-      "text": "Every key in a Key Vault should carry an expiration date, so a key that is never rotated stops working rather than staying valid indefinitely. A key with no expiry is one nobody has to think about again."
+      "text": "Every key in a Key Vault should carry an expiration date, so a key that is never rotated stops working rather than staying valid indefinitely. A key with no expiry is one nobody has to think about again.",
+      "excerpt": "Every key in a Key Vault should carry an expiration date"
     },
     {
       "control_id": "3.3.3",
       "title": "Ensure that the Expiration Date is set for all Secrets in RBAC Key Vaults",
-      "text": "Every secret in a Key Vault should carry an expiration date. Without one a leaked secret stays valid until somebody notices and revokes it by hand, and nothing in the platform forces that moment to arrive."
+      "text": "Every secret in a Key Vault should carry an expiration date. Without one a leaked secret stays valid until somebody notices and revokes it by hand, and nothing in the platform forces that moment to arrive.",
+      "excerpt": "Every secret in a Key Vault should carry an expiration date"
     },
     {
       "control_id": "3.3.5",
       "title": "Ensure the Key Vault is Recoverable",
-      "text": "A Key Vault should have soft delete and purge protection enabled, so a deleted vault or secret can be recovered within the retention window. Without purge protection a deletion is immediate and irreversible, which is both an availability risk and a way to destroy audit material."
+      "text": "A Key Vault should have soft delete and purge protection enabled, so a deleted vault or secret can be recovered within the retention window. Without purge protection a deletion is immediate and irreversible, which is both an availability risk and a way to destroy audit material.",
+      "excerpt": "A Key Vault should have soft delete and purge protection enabled"
     },
     {
       "control_id": "3.3.7",
       "title": "Ensure that Private Endpoints are Used for Azure Key Vault",
-      "text": "Key Vault should be reached over a private endpoint rather than its public one, with network ACLs defaulting to deny. A vault open to the internet is protected only by its access policy, leaving no network boundary in front of the secrets it holds."
+      "text": "Key Vault should be reached over a private endpoint rather than its public one, with network ACLs defaulting to deny. A vault open to the internet is protected only by its access policy, leaving no network boundary in front of the secrets it holds.",
+      "excerpt": "Key Vault should be reached over a private endpoint rather than its public one"
     },
     {
       "control_id": "4.1",
       "title": "Ensure that 'Secure transfer required' is set to 'Enabled'",
-      "text": "A storage account should accept only HTTPS connections. With secure transfer disabled the account also answers over plain HTTP, so credentials and payloads can be read or altered in transit."
+      "text": "A storage account should accept only HTTPS connections. With secure transfer disabled the account also answers over plain HTTP, so credentials and payloads can be read or altered in transit.",
+      "excerpt": "A storage account should accept only HTTPS connections"
     },
     {
       "control_id": "4.2",
       "title": "Ensure that infrastructure encryption is enabled for each storage account",
-      "text": "Infrastructure encryption adds a second layer of encryption beneath the service-level one, so a single failure in the platform's encryption does not expose the stored data. It can only be set when the account is created."
+      "text": "Infrastructure encryption adds a second layer of encryption beneath the service-level one, so a single failure in the platform's encryption does not expose the stored data. It can only be set when the account is created.",
+      "excerpt": "Infrastructure encryption adds a second layer of encryption beneath the service-level one"
     },
     {
       "control_id": "4.7",
       "title": "Ensure Default Network Access Rule for Storage Accounts is Set to Deny",
-      "text": "The network rule set's default action should be Deny, so access is granted only to the networks and services explicitly allowed. Left at Allow, every firewall rule on the account is decoration: anything not matched is still permitted."
+      "text": "The network rule set's default action should be Deny, so access is granted only to the networks and services explicitly allowed. Left at Allow, every firewall rule on the account is decoration: anything not matched is still permitted.",
+      "excerpt": "The network rule set's default action should be Deny"
     },
     {
       "control_id": "4.8",
       "title": "Ensure trusted Azure services are allowed to access the storage account",
-      "text": "When the default network rule is Deny, the trusted-services bypass lets first-party services that cannot use a fixed address -- backup, monitoring and similar -- keep working. Without it, tightening the firewall silently breaks them, which is the usual reason the firewall gets turned off again."
+      "text": "When the default network rule is Deny, the trusted-services bypass lets first-party services that cannot use a fixed address -- backup, monitoring and similar -- keep working. Without it, tightening the firewall silently breaks them, which is the usual reason the firewall gets turned off again.",
+      "excerpt": "the trusted-services bypass lets first-party services that cannot use a fixed address"
     },
     {
       "control_id": "4.10",
       "title": "Ensure Soft Delete is Enabled for Azure Containers and Blob Storage",
-      "text": "Blob soft delete keeps deleted blobs and containers recoverable for a retention period. Without it a deletion, whether a mistake or an attack, is immediate and final."
+      "text": "Blob soft delete keeps deleted blobs and containers recoverable for a retention period. Without it a deletion, whether a mistake or an attack, is immediate and final.",
+      "excerpt": "Blob soft delete keeps deleted blobs and containers recoverable for a retention period"
     },
     {
       "control_id": "4.11",
@@ -58,27 +67,32 @@
     {
       "control_id": "4.13",
       "title": "Ensure Storage logging is Enabled for Blob Service for 'Read', 'Write', and 'Delete' requests",
-      "text": "The blob service should log read, write and delete requests. Without those logs there is no record of who read or removed an object, so an incident cannot be reconstructed afterwards."
+      "text": "The blob service should log read, write and delete requests. Without those logs there is no record of who read or removed an object, so an incident cannot be reconstructed afterwards.",
+      "excerpt": "The blob service should log read, write and delete requests"
     },
     {
       "control_id": "4.15",
       "title": "Ensure the 'Minimum TLS version' for storage accounts is set to 'Version 1.2'",
-      "text": "A storage account should refuse TLS below 1.2. Leaving 1.0 or 1.1 enabled lets a client -- or an attacker downgrading the connection -- negotiate a version with known weaknesses, even though HTTPS is required."
+      "text": "A storage account should refuse TLS below 1.2. Leaving 1.0 or 1.1 enabled lets a client -- or an attacker downgrading the connection -- negotiate a version with known weaknesses, even though HTTPS is required.",
+      "excerpt": "A storage account should refuse TLS below 1.2"
     },
     {
       "control_id": "5.1.1",
       "title": "Ensure that 'Auditing' is set to 'On'",
-      "text": "Auditing should be enabled on SQL servers so database events are recorded. Without it there is no record of access or change, and a breach cannot be investigated or even confirmed."
+      "text": "Auditing should be enabled on SQL servers so database events are recorded. Without it there is no record of access or change, and a breach cannot be investigated or even confirmed.",
+      "excerpt": "Auditing should be enabled on SQL servers so database events are recorded"
     },
     {
       "control_id": "5.1.2",
       "title": "Ensure no Azure SQL Databases allow ingress from 0.0.0.0/0 (ANY IP)",
-      "text": "A SQL server firewall rule spanning 0.0.0.0 to 255.255.255.255 exposes the database to every address on the internet, leaving authentication as the only barrier in front of it."
+      "text": "A SQL server firewall rule spanning 0.0.0.0 to 255.255.255.255 exposes the database to every address on the internet, leaving authentication as the only barrier in front of it.",
+      "excerpt": "A SQL server firewall rule spanning 0.0.0.0 to 255.255.255.255 exposes the database"
     },
     {
       "control_id": "5.1.4",
       "title": "Ensure that Microsoft Entra authentication is Configured for SQL Servers",
-      "text": "SQL servers should have an Entra administrator configured, so access is governed centrally with conditional access and MFA rather than through SQL logins whose passwords live in connection strings."
+      "text": "SQL servers should have an Entra administrator configured, so access is governed centrally with conditional access and MFA rather than through SQL logins whose passwords live in connection strings.",
+      "excerpt": "SQL servers should have an Entra administrator configured, so access is governed centrally"
     },
     {
       "control_id": "5.1.5",
@@ -88,67 +102,80 @@
     {
       "control_id": "5.1.6",
       "title": "Ensure that 'Auditing' Retention is 'greater than 90 days'",
-      "text": "Audit records should be retained for more than 90 days. A shorter window routinely expires before an intrusion is discovered, which leaves the investigation without the period that matters most."
+      "text": "Audit records should be retained for more than 90 days. A shorter window routinely expires before an intrusion is discovered, which leaves the investigation without the period that matters most.",
+      "excerpt": "Audit records should be retained for more than 90 days"
     },
     {
       "control_id": "5.1.7",
       "title": "Ensure Public Network Access is Disabled",
-      "text": "A SQL server should not accept connections from the public internet; it should be reached over a private endpoint. Public access leaves the database exposed regardless of its firewall rules."
+      "text": "A SQL server should not accept connections from the public internet; it should be reached over a private endpoint. Public access leaves the database exposed regardless of its firewall rules.",
+      "excerpt": "A SQL server should not accept connections from the public internet"
     },
     {
       "control_id": "5.3.1",
       "title": "Ensure server parameter 'require_secure_transport' is set to 'ON' for MySQL flexible server",
-      "text": "A MySQL flexible server should require encrypted connections. With require_secure_transport off the server still accepts unencrypted ones, so a client that does not ask for TLS silently sends credentials and query data in the clear."
+      "text": "A MySQL flexible server should require encrypted connections. With require_secure_transport off the server still accepts unencrypted ones, so a client that does not ask for TLS silently sends credentials and query data in the clear.",
+      "excerpt": "A MySQL flexible server should require encrypted connections"
     },
     {
       "control_id": "5.3.2",
       "title": "Ensure server parameter 'tls_version' is set to 'TLSv1.2' (or higher) for MySQL flexible server",
-      "text": "A MySQL flexible server should refuse TLS below 1.2, so requiring encryption cannot be satisfied by a version with known weaknesses."
+      "text": "A MySQL flexible server should refuse TLS below 1.2, so requiring encryption cannot be satisfied by a version with known weaknesses.",
+      "excerpt": "A MySQL flexible server should refuse TLS below 1.2"
     },
     {
       "control_id": "7.1",
       "title": "Ensure that RDP access from the Internet is evaluated and restricted",
-      "text": "No network security group rule should allow RDP (3389) from the internet or from any source. RDP exposed to every address is among the most reliably exploited paths into a network."
+      "text": "No network security group rule should allow RDP (3389) from the internet or from any source. RDP exposed to every address is among the most reliably exploited paths into a network.",
+      "excerpt": "No network security group rule should allow RDP (3389) from the internet"
     },
     {
       "control_id": "7.2",
       "title": "Ensure that SSH access from the Internet is evaluated and restricted",
-      "text": "No network security group rule should allow SSH (22) from the internet or from any source. Administrative access should arrive over a bastion, a VPN or a named range, not from anywhere."
+      "text": "No network security group rule should allow SSH (22) from the internet or from any source. Administrative access should arrive over a bastion, a VPN or a named range, not from anywhere.",
+      "excerpt": "No network security group rule should allow SSH (22) from the internet"
     },
     {
       "control_id": "7.4",
       "title": "Ensure that HTTP(S) access from the Internet is evaluated and restricted",
-      "text": "Web ports open to the internet should be deliberate. A rule allowing plain HTTP (80) from any source in particular should be justified, since the traffic it admits is unencrypted."
+      "text": "Web ports open to the internet should be deliberate. A rule allowing plain HTTP (80) from any source in particular should be justified, since the traffic it admits is unencrypted.",
+      "excerpt": "A rule allowing plain HTTP (80) from any source in particular should be justified"
     },
     {
       "control_id": "7.5",
       "title": "Ensure that Network Security Group Flow Log retention period is 'greater than 90 days'",
-      "text": "Flow logs should be retained for more than 90 days, so the network record covering an intrusion still exists when the intrusion is found."
+      "text": "Flow logs should be retained for more than 90 days, so the network record covering an intrusion still exists when the intrusion is found.",
+      "excerpt": "Flow logs should be retained for more than 90 days"
     },
     {
       "control_id": "8.3",
       "title": "Ensure that 'OS and Data' disks are encrypted with Customer Managed Key (CMK)",
-      "text": "Virtual machine OS and data disks should be encrypted with a customer-managed key, or with encryption at host where that is the mechanism in use, so disk contents are unreadable outside the machine and the key's lifecycle stays under the owner's control."
+      "text": "Virtual machine OS and data disks should be encrypted with a customer-managed key, or with encryption at host where that is the mechanism in use, so disk contents are unreadable outside the machine and the key's lifecycle stays under the owner's control.",
+      "excerpt": "Virtual machine OS and data disks should be encrypted with a customer-managed key"
     },
     {
       "control_id": "8.7",
       "title": "Ensure that Only Approved Extensions Are Installed",
-      "text": "Virtual machine extensions run with high privilege inside the guest. Only reviewed extensions should be installed, since an unreviewed one is arbitrary code executing on the machine."
+      "text": "Virtual machine extensions run with high privilege inside the guest. Only reviewed extensions should be installed, since an unreviewed one is arbitrary code executing on the machine.",
+      "excerpt": "Only reviewed extensions should be installed"
     },
     {
       "control_id": "9.1",
       "title": "Ensure 'HTTPS Only' is set to On",
-      "text": "An App Service or Function App should serve only over HTTPS, redirecting or refusing plain HTTP. Otherwise session cookies and credentials can be read in transit."
+      "text": "An App Service or Function App should serve only over HTTPS, redirecting or refusing plain HTTP. Otherwise session cookies and credentials can be read in transit.",
+      "excerpt": "An App Service or Function App should serve only over HTTPS"
     },
     {
       "control_id": "9.2",
       "title": "Ensure App Service Authentication is set up for apps in Azure App Service",
-      "text": "App Service Authentication puts an identity check in front of the application, so an unauthenticated request is rejected by the platform rather than left to the application's own handling."
+      "text": "App Service Authentication puts an identity check in front of the application, so an unauthenticated request is rejected by the platform rather than left to the application's own handling.",
+      "excerpt": "App Service Authentication puts an identity check in front of the application"
     },
     {
       "control_id": "9.4",
       "title": "Ensure Web App is using the latest version of TLS encryption",
-      "text": "A web app should require a current TLS version. Leaving older versions enabled lets a client, or an attacker forcing a downgrade, negotiate one with known weaknesses."
+      "text": "A web app should require a current TLS version. Leaving older versions enabled lets a client, or an attacker forcing a downgrade, negotiate one with known weaknesses.",
+      "excerpt": "A web app should require a current TLS version"
     }
   ]
 }

@@ -86,6 +86,45 @@ def test_no_two_framework_files_claim_the_same_framework_name():
     assert len(names) == len(set(names))
 
 
+# Each control a rule can map to carries one excerpt, reviewed once, which
+# is what a finding cites (docs/completion.md phase 2 step 5, C10). It was
+# a model's quotation per finding, 98.0-99.7% faithful; now it is data, and
+# these two tests are the citation-fidelity measure of phase 2 step 1.
+EXCERPT_CUT = "…"
+EXCERPT_MAX_WORDS = 15
+
+
+def _controls():
+    return {(data["framework"], c["control_id"]): c
+            for data in map(_load, FRAMEWORKS) for c in data["controls"]}
+
+
+def test_every_control_a_rule_maps_to_has_an_excerpt():
+    controls = _controls()
+    offered = {(c["framework"], c["control_id"]) for refs in _mappings().values() for c in refs}
+    missing = sorted(k for k in offered if not controls[k].get("excerpt"))
+
+    assert not missing, f"no excerpt for {missing}"
+
+
+def test_an_excerpt_is_verbatim_from_its_controls_text_and_under_the_limit():
+    """Verbatim, piece by piece: a cut is marked with an ellipsis and the
+    pieces appear in the text in order, so a template's [Assignment: ...]
+    can be left out but nothing can be reworded or added."""
+    for key, control in _controls().items():
+        excerpt = control.get("excerpt")
+        if excerpt is None:
+            continue
+        at = 0
+        for piece in (p.strip() for p in excerpt.split(EXCERPT_CUT)):
+            assert piece, f"{key}: an empty piece around a cut"
+            found = control["text"].find(piece, at)
+            assert found >= 0, f"{key}: {piece!r} is not in the text after what precedes it"
+            at = found + len(piece)
+        words = len(excerpt.replace(EXCERPT_CUT, " ").split())
+        assert words < EXCERPT_MAX_WORDS, f"{key}: {words} words"
+
+
 # ---------- the mappings ----------
 
 def test_every_mapping_reference_resolves_to_a_real_control():

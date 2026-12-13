@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,756, counted by collection on 2026-12-01 | 1,632 Python (Lambdas 939, CLI 245, corpus 313, the mapping, fix and regression evals' scoring 29, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,758, counted by collection on 2026-12-13 | 1,634 Python (Lambdas 939, CLI 245, corpus 315, the mapping, fix and regression evals' scoring 29, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -531,6 +531,13 @@ claim that the deployed system contradicts.
      change reached by two scanners' rules can then show as two groups.
      That costs a second click, where a control-wide group puts unrelated
      changes under one approval.
+
+   **Excerpts drafted 2026-12-13**, awaiting Konrad's review: all 87 in
+   `corpus/frameworks/`, 64 of them the most common verbatim citation the
+   2026-11-03 and 2026-11-21 mapping runs wrote for that control, the
+   other 23 picked from text no run had cited. NIST's template brackets
+   are cut and the cut marked. `corpus/test_corpus.py` checks each against
+   its text. The pipeline does not read them until the code change below.
 
    Done when the pipeline maps with no model call, deployed with the corpus
    uploaded and the scanner image rebuilt (it bakes the corpus), and
