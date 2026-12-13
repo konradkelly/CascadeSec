@@ -7,7 +7,11 @@ Reference text `mapping-agent` cites when it maps a raw finding to a control
 ## Structure
 
 - `frameworks/*.json` — one file per framework. Each control has a
-  `control_id`, `title`, and short `text` description.
+  `control_id`, `title`, and short `text` description. Each control a rule
+  can map to also has an `excerpt`: the words a finding cites, verbatim from
+  `text` with any cut marked `…`, under 15 words, drafted once and reviewed
+  by Konrad (docs/completion.md phase 2 step 5). `test_corpus.py` holds
+  every mapped control to having one and every excerpt to its text.
 - `rule_mappings.json` — maps a scanner finding's `(source, rule_id)` to
   candidate controls. `mapping-agent` looks a finding up here first and only
   asks the LLM to pick/cite/explain among those candidates, rather than

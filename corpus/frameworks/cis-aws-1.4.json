@@ -6,17 +6,20 @@
     {
       "control_id": "1.15",
       "title": "IAM users receive permissions only through groups",
-      "text": "Permissions should be attached to groups or roles rather than directly to individual IAM users, so access is managed in one place and is auditable per role rather than per person."
+      "text": "Permissions should be attached to groups or roles rather than directly to individual IAM users, so access is managed in one place and is auditable per role rather than per person.",
+      "excerpt": "attached to groups or roles rather than directly to individual IAM users"
     },
     {
       "control_id": "1.16",
       "title": "IAM policies that allow full \"*:*\" administrative privileges are not attached",
-      "text": "IAM policies must not grant \"Effect\": \"Allow\" with \"Action\": \"*\" over \"Resource\": \"*\"; scope permissions to what a role or user actually needs."
+      "text": "IAM policies must not grant \"Effect\": \"Allow\" with \"Action\": \"*\" over \"Resource\": \"*\"; scope permissions to what a role or user actually needs.",
+      "excerpt": "IAM policies must not grant \"Effect\": \"Allow\" with \"Action\": \"*\" over \"Resource\": \"*\""
     },
     {
       "control_id": "2.1.1",
       "title": "S3 buckets employ encryption at rest",
-      "text": "Every S3 bucket should have default server-side encryption enabled so objects are encrypted at rest without depending on each uploader to set it."
+      "text": "Every S3 bucket should have default server-side encryption enabled so objects are encrypted at rest without depending on each uploader to set it.",
+      "excerpt": "Every S3 bucket should have default server-side encryption enabled"
     },
     {
       "control_id": "2.1.2",
@@ -26,62 +29,74 @@
     {
       "control_id": "2.1.5",
       "title": "S3 buckets are configured with 'Block public access (bucket settings)'",
-      "text": "All four S3 Block Public Access settings (block public ACLs, block public policy, ignore public ACLs, restrict public buckets) should be enabled unless a bucket is deliberately public."
+      "text": "All four S3 Block Public Access settings (block public ACLs, block public policy, ignore public ACLs, restrict public buckets) should be enabled unless a bucket is deliberately public.",
+      "excerpt": "All four S3 Block Public Access settings … should be enabled"
     },
     {
       "control_id": "2.2.1",
       "title": "EBS volume encryption is enabled",
-      "text": "EBS volumes should be encrypted at rest, ideally via account-level default EBS encryption rather than relying on each volume being created correctly."
+      "text": "EBS volumes should be encrypted at rest, ideally via account-level default EBS encryption rather than relying on each volume being created correctly.",
+      "excerpt": "EBS volumes should be encrypted at rest"
     },
     {
       "control_id": "2.3.1",
       "title": "Encryption is enabled for RDS instances",
-      "text": "RDS instances and their storage should have encryption at rest enabled at creation time, since it cannot be enabled retroactively without a snapshot-and-restore."
+      "text": "RDS instances and their storage should have encryption at rest enabled at creation time, since it cannot be enabled retroactively without a snapshot-and-restore.",
+      "excerpt": "RDS instances and their storage should have encryption at rest enabled at creation time"
     },
     {
       "control_id": "3.1",
       "title": "CloudTrail is enabled in all regions",
-      "text": "A multi-region CloudTrail trail should be enabled so API activity is recorded in every region, including ones the account does not intentionally use."
+      "text": "A multi-region CloudTrail trail should be enabled so API activity is recorded in every region, including ones the account does not intentionally use.",
+      "excerpt": "A multi-region CloudTrail trail should be enabled so API activity is recorded"
     },
     {
       "control_id": "3.2",
       "title": "CloudTrail log file validation is enabled",
-      "text": "CloudTrail log file validation should be enabled so delivered log files can be proven unmodified since CloudTrail wrote them."
+      "text": "CloudTrail log file validation should be enabled so delivered log files can be proven unmodified since CloudTrail wrote them.",
+      "excerpt": "CloudTrail log file validation should be enabled"
     },
     {
       "control_id": "3.6",
       "title": "S3 bucket access logging is enabled",
-      "text": "S3 buckets should have server access logging enabled so requests against the bucket are recorded for later security investigation."
+      "text": "S3 buckets should have server access logging enabled so requests against the bucket are recorded for later security investigation.",
+      "excerpt": "S3 buckets should have server access logging enabled"
     },
     {
       "control_id": "3.7",
       "title": "CloudTrail logs are encrypted at rest using KMS CMKs",
-      "text": "CloudTrail log files should be encrypted at rest with a customer-managed KMS key, so reading the audit trail requires a key permission as well as bucket access."
+      "text": "CloudTrail log files should be encrypted at rest with a customer-managed KMS key, so reading the audit trail requires a key permission as well as bucket access.",
+      "excerpt": "CloudTrail log files should be encrypted at rest with a customer-managed KMS key"
     },
     {
       "control_id": "3.8",
       "title": "Rotation for customer created symmetric CMKs is enabled",
-      "text": "Customer-managed symmetric KMS keys should have automatic annual rotation enabled, so the material protecting long-lived data changes without re-encrypting it."
+      "text": "Customer-managed symmetric KMS keys should have automatic annual rotation enabled, so the material protecting long-lived data changes without re-encrypting it.",
+      "excerpt": "Customer-managed symmetric KMS keys should have automatic annual rotation enabled"
     },
     {
       "control_id": "3.9",
       "title": "VPC flow logging is enabled in all VPCs",
-      "text": "VPC flow logs should be enabled on every VPC so rejected and accepted traffic can be reconstructed during an investigation."
+      "text": "VPC flow logs should be enabled on every VPC so rejected and accepted traffic can be reconstructed during an investigation.",
+      "excerpt": "VPC flow logs should be enabled on every VPC"
     },
     {
       "control_id": "5.1",
       "title": "No Network ACLs allow ingress from 0.0.0.0/0 to remote server administration ports",
-      "text": "Network ACLs should not permit inbound traffic from 0.0.0.0/0 to remote administration ports such as 22 (SSH) or 3389 (RDP)."
+      "text": "Network ACLs should not permit inbound traffic from 0.0.0.0/0 to remote administration ports such as 22 (SSH) or 3389 (RDP).",
+      "excerpt": "Network ACLs should not permit inbound traffic from 0.0.0.0/0 to remote administration ports"
     },
     {
       "control_id": "5.2",
       "title": "No security groups allow ingress from 0.0.0.0/0 to remote server administration ports",
-      "text": "Security groups should not permit inbound traffic from 0.0.0.0/0 to remote administration ports such as 22 (SSH) or 3389 (RDP); restrict to known source ranges."
+      "text": "Security groups should not permit inbound traffic from 0.0.0.0/0 to remote administration ports such as 22 (SSH) or 3389 (RDP); restrict to known source ranges.",
+      "excerpt": "Security groups should not permit inbound traffic from 0.0.0.0/0 to remote administration ports"
     },
     {
       "control_id": "5.3",
       "title": "The default security group of every VPC restricts all traffic",
-      "text": "Each VPC's default security group should allow no inbound or outbound traffic, since anything launched without an explicit security group inherits it."
+      "text": "Each VPC's default security group should allow no inbound or outbound traffic, since anything launched without an explicit security group inherits it.",
+      "excerpt": "Each VPC's default security group should allow no inbound or outbound traffic"
     }
   ]
 }

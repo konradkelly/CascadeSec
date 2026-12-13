@@ -8,107 +8,128 @@
     {
       "control_id": "5.1.2",
       "title": "Minimize access to secrets",
-      "text": "Roles and ClusterRoles should not grant get, list or watch on Secret objects unless the subject genuinely needs to read them; a subject that can list secrets in a namespace can read every credential in it."
+      "text": "Roles and ClusterRoles should not grant get, list or watch on Secret objects unless the subject genuinely needs to read them; a subject that can list secrets in a namespace can read every credential in it.",
+      "excerpt": "a subject that can list secrets in a namespace can read every credential"
     },
     {
       "control_id": "5.1.3",
       "title": "Minimize wildcard use in Roles and ClusterRoles",
-      "text": "Roles and ClusterRoles should name the specific resources and verbs they grant rather than using \"*\", since a wildcard silently extends to every resource or verb the API server adds later."
+      "text": "Roles and ClusterRoles should name the specific resources and verbs they grant rather than using \"*\", since a wildcard silently extends to every resource or verb the API server adds later.",
+      "excerpt": "Roles and ClusterRoles should name the specific resources and verbs they grant"
     },
     {
       "control_id": "5.1.6",
       "title": "Ensure that Service Account Tokens are only mounted where necessary",
-      "text": "Pods and ServiceAccounts that do not call the Kubernetes API should set automountServiceAccountToken: false, so a compromised container does not hold a credential to the API server it never needed."
+      "text": "Pods and ServiceAccounts that do not call the Kubernetes API should set automountServiceAccountToken: false, so a compromised container does not hold a credential to the API server it never needed.",
+      "excerpt": "Pods and ServiceAccounts that do not call the Kubernetes API should set automountServiceAccountToken: false"
     },
     {
       "control_id": "5.1.8",
       "title": "Limit use of the Bind, Impersonate and Escalate permissions in the Kubernetes cluster",
-      "text": "Roles and ClusterRoles should not grant the bind, impersonate or escalate verbs, each of which lets a subject acquire permissions it was not granted directly -- escalate by writing a more powerful role, bind by attaching one, impersonate by acting as another subject."
+      "text": "Roles and ClusterRoles should not grant the bind, impersonate or escalate verbs, each of which lets a subject acquire permissions it was not granted directly -- escalate by writing a more powerful role, bind by attaching one, impersonate by acting as another subject.",
+      "excerpt": "Roles and ClusterRoles should not grant the bind, impersonate or escalate verbs"
     },
     {
       "control_id": "5.2.2",
       "title": "Minimize the admission of privileged containers",
-      "text": "Containers should not set securityContext.privileged: true; a privileged container has every capability and unrestricted device access on the node, which is equivalent to root on the host."
+      "text": "Containers should not set securityContext.privileged: true; a privileged container has every capability and unrestricted device access on the node, which is equivalent to root on the host.",
+      "excerpt": "Containers should not set securityContext.privileged: true"
     },
     {
       "control_id": "5.2.3",
       "title": "Minimize the admission of containers wishing to share the host process ID namespace",
-      "text": "Pods should not set hostPID: true, which exposes every process on the node to the container and lets it inspect or signal them."
+      "text": "Pods should not set hostPID: true, which exposes every process on the node to the container and lets it inspect or signal them.",
+      "excerpt": "Pods should not set hostPID: true, which exposes every process on the node"
     },
     {
       "control_id": "5.2.4",
       "title": "Minimize the admission of containers wishing to share the host IPC namespace",
-      "text": "Pods should not set hostIPC: true, which gives the container access to shared memory and IPC objects of every process on the node."
+      "text": "Pods should not set hostIPC: true, which gives the container access to shared memory and IPC objects of every process on the node.",
+      "excerpt": "Pods should not set hostIPC: true, which gives the container access to shared memory"
     },
     {
       "control_id": "5.2.5",
       "title": "Minimize the admission of containers wishing to share the host network namespace",
-      "text": "Pods should not set hostNetwork: true, which places the container on the node's own network stack, bypassing NetworkPolicy and exposing the node's interfaces and loopback services."
+      "text": "Pods should not set hostNetwork: true, which places the container on the node's own network stack, bypassing NetworkPolicy and exposing the node's interfaces and loopback services.",
+      "excerpt": "Pods should not set hostNetwork: true"
     },
     {
       "control_id": "5.2.6",
       "title": "Minimize the admission of containers with allowPrivilegeEscalation",
-      "text": "Containers should set securityContext.allowPrivilegeEscalation: false so a process cannot gain more privileges than its parent, for example through setuid binaries; the default when unset permits escalation."
+      "text": "Containers should set securityContext.allowPrivilegeEscalation: false so a process cannot gain more privileges than its parent, for example through setuid binaries; the default when unset permits escalation.",
+      "excerpt": "Containers should set securityContext.allowPrivilegeEscalation: false so a process cannot gain more privileges"
     },
     {
       "control_id": "5.2.7",
       "title": "Minimize the admission of root containers",
-      "text": "Containers should run as a non-root user, by setting runAsNonRoot: true or a runAsUser that is not 0, so a breakout from the container does not start with UID 0 on the node."
+      "text": "Containers should run as a non-root user, by setting runAsNonRoot: true or a runAsUser that is not 0, so a breakout from the container does not start with UID 0 on the node.",
+      "excerpt": "Containers should run as a non-root user, by setting runAsNonRoot: true"
     },
     {
       "control_id": "5.2.8",
       "title": "Minimize the admission of containers with the NET_RAW capability",
-      "text": "Containers should drop the NET_RAW capability, which the default capability set includes and which allows crafting raw packets for spoofing and sniffing on the pod network."
+      "text": "Containers should drop the NET_RAW capability, which the default capability set includes and which allows crafting raw packets for spoofing and sniffing on the pod network.",
+      "excerpt": "Containers should drop the NET_RAW capability, which the default capability set includes"
     },
     {
       "control_id": "5.2.9",
       "title": "Minimize the admission of containers with capabilities assigned",
-      "text": "Containers that do not need Linux capabilities to operate should drop them all (capabilities.drop: [\"ALL\"]) rather than keep the runtime's default set, adding back only the specific capability a workload requires."
+      "text": "Containers that do not need Linux capabilities to operate should drop them all (capabilities.drop: [\"ALL\"]) rather than keep the runtime's default set, adding back only the specific capability a workload requires.",
+      "excerpt": "Containers that do not need Linux capabilities to operate should drop them all"
     },
     {
       "control_id": "5.2.11",
       "title": "Minimize the admission of HostPath volumes",
-      "text": "Pods should not mount hostPath volumes, which expose the node's filesystem to the container and, with a writable path, allow escalation to the node."
+      "text": "Pods should not mount hostPath volumes, which expose the node's filesystem to the container and, with a writable path, allow escalation to the node.",
+      "excerpt": "Pods should not mount hostPath volumes, which expose the node's filesystem to the container"
     },
     {
       "control_id": "5.2.12",
       "title": "Minimize the admission of containers which use HostPorts",
-      "text": "Containers should not bind hostPort, which exposes the container directly on the node's network interface outside the cluster's Service and NetworkPolicy model."
+      "text": "Containers should not bind hostPort, which exposes the container directly on the node's network interface outside the cluster's Service and NetworkPolicy model.",
+      "excerpt": "Containers should not bind hostPort … outside the cluster's Service and NetworkPolicy model"
     },
     {
       "control_id": "5.3.2",
       "title": "Ensure that all Namespaces have NetworkPolicies defined",
-      "text": "Every namespace running workloads should define NetworkPolicy objects for its pods; without one, a pod accepts traffic from every other pod in the cluster by default."
+      "text": "Every namespace running workloads should define NetworkPolicy objects for its pods; without one, a pod accepts traffic from every other pod in the cluster by default.",
+      "excerpt": "Every namespace running workloads should define NetworkPolicy objects for its pods"
     },
     {
       "control_id": "5.4.1",
       "title": "Prefer using Secrets as files over Secrets as environment variables",
-      "text": "Secrets should be mounted into containers as files rather than injected as environment variables, since environment variables are visible to child processes, in crash dumps and in logs that print the environment."
+      "text": "Secrets should be mounted into containers as files rather than injected as environment variables, since environment variables are visible to child processes, in crash dumps and in logs that print the environment.",
+      "excerpt": "Secrets should be mounted into containers as files rather than injected as environment variables"
     },
     {
       "control_id": "5.4.2",
       "title": "Consider external secret storage",
-      "text": "Secrets should be held in a dedicated secret-management system rather than in Kubernetes Secret objects alone. A Kubernetes Secret is base64-encoded, not encrypted: without encryption at rest enabled on etcd, anyone who can read etcd or holds broad API access reads every secret in plaintext, and a Secret committed to version control is plaintext to everyone with the repository."
+      "text": "Secrets should be held in a dedicated secret-management system rather than in Kubernetes Secret objects alone. A Kubernetes Secret is base64-encoded, not encrypted: without encryption at rest enabled on etcd, anyone who can read etcd or holds broad API access reads every secret in plaintext, and a Secret committed to version control is plaintext to everyone with the repository.",
+      "excerpt": "A Kubernetes Secret is base64-encoded, not encrypted"
     },
     {
       "control_id": "5.5.1",
       "title": "Configure Image Provenance using ImagePolicyWebhook admission controller",
-      "text": "The cluster should only admit container images whose origin is verified, restricting workloads to images from trusted registries rather than any image a pod specification happens to name."
+      "text": "The cluster should only admit container images whose origin is verified, restricting workloads to images from trusted registries rather than any image a pod specification happens to name.",
+      "excerpt": "restricting workloads to images from trusted registries rather than any image"
     },
     {
       "control_id": "5.6.2",
       "title": "Ensure that the seccomp profile is set to docker/default in your Pod definitions",
-      "text": "Pod and container securityContext should set seccompProfile.type to RuntimeDefault (the docker/default profile), which blocks a set of syscalls a typical workload never needs; with no profile set, every syscall is allowed."
+      "text": "Pod and container securityContext should set seccompProfile.type to RuntimeDefault (the docker/default profile), which blocks a set of syscalls a typical workload never needs; with no profile set, every syscall is allowed.",
+      "excerpt": "Pod and container securityContext should set seccompProfile.type to RuntimeDefault"
     },
     {
       "control_id": "5.6.3",
       "title": "Apply SecurityContext to your Pods and Containers",
-      "text": "Every pod and container should declare a securityContext setting its user, group, capabilities and other operating-system security controls explicitly, rather than inheriting the runtime's permissive defaults."
+      "text": "Every pod and container should declare a securityContext setting its user, group, capabilities and other operating-system security controls explicitly, rather than inheriting the runtime's permissive defaults.",
+      "excerpt": "Every pod and container should declare a securityContext setting its user, group, capabilities"
     },
     {
       "control_id": "5.6.4",
       "title": "The default namespace should not be used",
-      "text": "Workloads should be placed in a namespace created for them rather than in `default`. The default namespace is where anything unqualified lands, so resources in it cannot be separated by namespace-scoped RBAC, NetworkPolicy or quota from anything else that lands there."
+      "text": "Workloads should be placed in a namespace created for them rather than in `default`. The default namespace is where anything unqualified lands, so resources in it cannot be separated by namespace-scoped RBAC, NetworkPolicy or quota from anything else that lands there.",
+      "excerpt": "Workloads should be placed in a namespace created for them rather than in `default`"
     }
   ]
 }
