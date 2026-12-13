@@ -18,7 +18,8 @@ FINDINGS = [
     {"finding_id": "aaaa000000000001", "source": "trivy", "rule_id": "AWS-0086", "file": "s3.tf",
      "line_range": [3, 9], "severity": "HIGH", "status": "fix-proposed",
      "control_mappings": [{"framework": "CIS-AWS-1.4", "control_id": "2.1.5",
-                           "citation_span": "Block public access", "rationale": "AWS-0086 is it."}],
+                           "title": "Ensure that S3 Buckets are configured with 'Block public access'",
+                           "citation_span": "Block public access"}],
      "proposed_fix": {"diff": GOOD_DIFF, "rationale": "Make the bucket private.",
                       "self_check_passed": True, "cleared": True}},
     {"finding_id": "aaaa000000000002", "source": "checkov", "rule_id": "CKV_AWS_18", "file": "s3.tf",
@@ -135,6 +136,16 @@ def test_show_prints_controls_fix_gates_prerequisites_and_history(fake, env, tmp
     assert "+logging {}" in out
     assert "kept logging off" in out
     assert "\033[" not in out  # not a terminal: no colour
+
+
+def test_show_prints_each_control_with_its_title_and_excerpt(fake, env, tmp_path, backend):
+    """Mapped by lookup, a control has no per-finding rationale: its title
+    and its reviewed excerpt are what say why it applies."""
+    code, out = run(["--format", "table", "show", PR, "aaaa000000000001"], env, tmp_path, backend)
+
+    assert code == 0
+    assert "CIS-AWS-1.4 2.1.5  Ensure that S3 Buckets are configured with 'Block public access'" in out
+    assert '"Block public access"' in out
 
 
 def test_show_accepts_a_unique_prefix(fake, env, tmp_path, backend):

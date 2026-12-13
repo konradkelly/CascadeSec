@@ -96,7 +96,7 @@ CascadeSec 1.0 is done when all six hold:
 | Area | State | Evidence |
 |---|---|---|
 | Detection: Terraform, OpenTofu, Kubernetes, CloudFormation, ARM, Bicep | Deployed | Recall 98.9%, 178 of 180, on 84 positive cases and 6 clean controls, 2026-11-01, image `b22fc47`, the same as on 2026-09-23 (`corpus/eval/README.md`) |
-| Control mapping with citations | Deployed | Coverage measured: 100% of labelled pairs and 72.7% of distinct rules have a candidate (2026-11-03), with NIST 800-53 loaded for the unmapped tail (`#51`). It was 72% and 39% on 2026-09-12. Accuracy measured blind 2026-11-01: 154 of 181 labelled findings mapped right (85.1%), every miss a corpus gap rather than the agent's choice. Those gaps corrected and deployed 2026-11-03, when all 181 map right; citations 99.4-99.7% faithful. On Haiku 5.5 since 2026-11-21: the same 181, citations 98.0% faithful, about a 44th of the cost |
+| Control mapping with citations | Deployed | Coverage measured: 100% of labelled pairs and 72.7% of distinct rules have a candidate (2026-11-03), with NIST 800-53 loaded for the unmapped tail (`#51`). It was 72% and 39% on 2026-09-12. Accuracy measured blind 2026-11-01: 154 of 181 labelled findings mapped right (85.1%), every miss a corpus gap rather than the agent's choice. Those gaps corrected and deployed 2026-11-03, when all 181 map right; citations 99.4-99.7% faithful. On Haiku 5.5 since 2026-11-21: the same 181, citations 98.0% faithful, about a 44th of the cost. By lookup, with no model, from phase 2 step 5 |
 | Remediation: self-check, suppression and deletion gates, assumptions, work required elsewhere, held fixes | Deployed | Gates proven by unit tests on captured diffs. Fix quality measured 2026-11-22 to 25 (phase 2 step 2): 67 of 200 drafts passed every gate, and of those audited, 13 of 15 passed fixes were correct and 6 of 30 held ones wrong. Every fix that deleted a resource was held. The `required_elsewhere` gate deployed 2026-11-28 (`#92`) |
 | context-agent | Deployed | context-agent-spec; Lambda last updated 2026-09-24 |
 | GitHub App: check runs, annotations, suggested changes (v3) | Deployed 2026-09-25 | ci-integration-spec |
@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,758, counted by collection on 2026-12-13 | 1,634 Python (Lambdas 939, CLI 245, corpus 315, the mapping, fix and regression evals' scoring 29, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 112, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,754, counted by collection on 2026-12-13 | 1,629 Python (Lambdas 932, CLI 246, corpus 315, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 113, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -516,9 +516,11 @@ claim that the deployed system contradicts.
      its control's text, so step 1's citation fidelity becomes a test.
    - **A fix for what the scanner found, not only for what was mapped**
      (C11). Remediation drafts by a rule of its own instead of by status
-     `mapped`. Proposed: every finding except those on rules triaged
-     `hygiene` (conventions, not exposure) or `not-fixable` (no edit to the
-     file clears it). In step 2's run over every case, 161 of 512 findings
+     `mapped`. Decided 2026-12-13: every finding except those on rules
+     triaged `hygiene` (conventions, not exposure) or `not-fixable` (no
+     edit to the file clears it). Triage is per rule, set by a person in
+     `rule_mappings.json`'s `unmapped` section; a draft that fails does
+     not change it. In step 2's run over every case, 161 of 512 findings
      stayed raw, and none of them was drafted. 92 were on rules nobody has
      triaged, among them public S3 ACLs, a publicly accessible RDS instance
      and IAM credential exposure. 86 of the 92 share a resource with a
@@ -540,6 +542,14 @@ claim that the deployed system contradicts.
    5.1.6, given the subject the runs left out. 23 are picked from text
    no run had cited. `corpus/test_corpus.py` checks each against
    its text. The pipeline does not read them until the code change below.
+
+   **The code, in three PRs.** Mapping by lookup, built 2026-12-13:
+   mapping-agent writes every candidate with its title and excerpt and
+   has no model, layer, API key or `mapping_agent_model` any more; the
+   dashboard and CLI show each control's title; `run_mapping_eval.py`
+   scores a finding right only when every control it carries is
+   expected. C11's eligibility rule, then the grouped view by rule, follow
+   as their own PRs.
 
    Done when the pipeline maps with no model call, deployed with the corpus
    uploaded and the scanner image rebuilt (it bakes the corpus), and

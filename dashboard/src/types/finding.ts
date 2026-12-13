@@ -34,9 +34,14 @@ export type ReviewAction = 'approved' | 'edited' | 'rejected'
  *  review endpoint by mistake. */
 export type AuditAction = ReviewAction | 'reopened' | 'committed'
 
+/** One control a finding's rule maps to. Since mapping by lookup
+ *  (docs/completion.md phase 2 step 5) it carries the control's title, and
+ *  citation_span is the excerpt reviewed in corpus/frameworks/. rationale is
+ *  only on findings a model mapped before then. */
 export interface ControlMapping {
   framework: string
   control_id: string
+  title?: string
   control_text_ref?: string
   citation_span?: string
   rationale?: string

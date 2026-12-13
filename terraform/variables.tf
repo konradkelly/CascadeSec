@@ -22,12 +22,6 @@ variable "project" {
   default     = "iacposture"
 }
 
-variable "mapping_agent_model" {
-  description = "Anthropic model ID for mapping-agent. Haiku since 2026-11-21: the mapping eval (corpus/eval/README.md) gave the same 181 of 181 on it as on claude-opus-5, at about a 44th of the cost, because the corpus offers each rule only controls that are right for every finding it raises. Re-run that eval before changing it."
-  type        = string
-  default     = "claude-haiku-5-5"
-}
-
 variable "remediation_agent_model" {
   description = "Anthropic model ID for remediation-agent. Sonnet since 2026-11-22: one run each on an 11-case subset (docs/completion.md, phase 2 step 2) found its fixes as good as claude-opus-5's in all but one held draft, at about a third of the remediation cost, while claude-opus-5-5 cost more than either. Sonnet states fewer assumptions, and the gates hold only what is stated, so the fix eval must count passed fixes that should have been held. Re-run that comparison before changing it."
   type        = string

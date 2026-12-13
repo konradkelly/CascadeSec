@@ -1,13 +1,17 @@
 """mapping-agent Lambda (spec §4.1, §4.4 step 4).
 
-Maps a raw finding to an OWASP/CIS control via the Anthropic API, using
-corpus/rule_mappings.json (see corpus/README.md) as a deterministic first
-pass: it looks up which controls are even candidates for a given
-(source, rule_id), then asks Claude to pick/cite/explain only among those
-candidates -- never to invent a control_id from scratch. A finding whose
-rule_id has no candidate mapping is left with status "raw" (spec's
-FindingRecord status enum has no "unmapped" state); grow coverage by
-extending corpus/rule_mappings.json, not by relaxing this Lambda.
+Maps a raw finding to the OWASP/CIS/NIST controls corpus/rule_mappings.json
+offers for its rule, by lookup (docs/completion.md phase 2 step 5, C10). A
+finding's controls are every candidate for its (source, rule_id), each
+written with the control's title and its reviewed `excerpt` from
+corpus/frameworks/ as the citation. No model is asked: phase 2 step 1 found
+that the corpus offers each rule only controls that are right for every
+finding it raises, so a model's pick never decided anything, and its
+per-finding quotation was 98.0-99.7% faithful where a reviewed excerpt is
+held to its text by corpus/test_corpus.py. A finding whose rule has no
+candidate is left with status "raw" (spec's FindingRecord status enum has no
+"unmapped" state); grow coverage by extending rule_mappings.json, not by
+relaxing this Lambda.
 
 A finding left raw for want of a candidate is tagged with *why*, as
 `unmapped_reason`, so the dashboard can tell the backlog from the decided:
@@ -26,20 +30,21 @@ Event shape:
 { ..., "only_prefixes": ["infra/cdk.out/"] }
 
 Returns {pr_id, mapped_count, skipped_count, error_count, files, remaining}.
-skipped is a decision -- no candidate, or an answer refused by the checks
-below; error is a fault in one finding's mapping, which is logged and does
-not stop the others. Both leave the finding "raw". "files" is the sorted
-set of files a finding was mapped on: the pipeline
+skipped is a decision, no candidate; error is a fault in one finding's
+mapping (a control the frameworks do not have, a write that failed), which
+is logged and does not stop the others. Both leave the finding "raw".
+"files" is the sorted set of files a finding was mapped on: the pipeline
 (terraform/step_functions.tf) fans remediation out one file per invocation,
 and this is its item list. A file is the unit, not a finding, because
 remediation-agent chains the fixes within a file -- see its module docstring.
 
-One model call per finding, in sequence, and a PR can carry more of them
-than the function's timeout holds (a 73-finding scan of terragoat's ec2.tf
-and neighbours had 47 with candidates, ~3s each, against 120s -- the
+One write per finding, in sequence. When each was a model call of ~3s, a
+PR could carry more than the function's timeout held (a 73-finding scan of
+terragoat's ec2.tf and neighbours had 47 with candidates against 120s -- the
 invocation was killed mid-loop and the pipeline failed with it,
-2026-09-18). So the loop yields before the clock runs out: it returns
-`remaining` > 0 and the state machine invokes again. No resume token is
+2026-09-18). A write takes milliseconds, but the loop still yields before
+the clock runs out, which costs nothing and keeps a very large PR safe: it
+returns `remaining` > 0 and the state machine invokes again. No resume token is
 needed, because each mapping is written as it is made and only "raw"
 findings are queried, so the table is the cursor. `mapped_count` and
 `files` are carried in on the event and accumulate across passes; skipped
@@ -50,10 +55,8 @@ still raw and was looked at again.
 import json
 import logging
 import os
-import time
 from datetime import datetime, timezone
 
-import anthropic
 import boto3
 
 # Vendored into the zip beside this file by terraform/lambda_mapping_agent.tf
@@ -68,25 +71,17 @@ logger.setLevel(logging.INFO)
 
 DYNAMODB_TABLE = os.environ.get("DYNAMODB_TABLE")
 ARTIFACTS_BUCKET = os.environ.get("ARTIFACTS_BUCKET")
-ANTHROPIC_SECRET_ARN = os.environ.get("ANTHROPIC_SECRET_ARN")
-MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-5")
-AGENT_NAME = "mapping-agent"
-ENVIRONMENT = os.environ.get("ENVIRONMENT", "unknown")
-METRIC_NAMESPACE = "IaCPosture"
 
-# Time a finding must have left before it starts, so the model call in
-# flight is never the one the timeout lands on. One call at max_tokens=1024
-# is ~3s in practice; the reserve is sized for a slow one, not a typical
-# one. Default for a direct invoke; Terraform sets it.
-FINDING_TIME_RESERVE_MS = int(os.environ.get("FINDING_TIME_RESERVE_SECONDS", "30")) * 1000
+# Time a finding must have left before it starts, so the write in flight is
+# never the one the timeout lands on. Default for a direct invoke; Terraform
+# sets it.
+FINDING_TIME_RESERVE_MS = int(os.environ.get("FINDING_TIME_RESERVE_SECONDS", "10")) * 1000
 
 s3 = boto3.client("s3")
 dynamodb = boto3.resource("dynamodb")
-secretsmanager = boto3.client("secretsmanager")
 
-# Cold-start caches -- corpus content and the API key don't change within a
-# warm execution environment, so fetch each at most once per container.
-_anthropic_client = None
+# Cold-start caches -- corpus content doesn't change within a warm
+# execution environment, so fetch each file at most once per container.
 _rule_mappings = None
 _unmapped_rules = None
 _framework_cache = {}
@@ -99,20 +94,6 @@ _FRAMEWORK_FILES = {
     "CIS-Azure-3.0": "cis-azure-3.0.json",
     "NIST-800-53-r5": "nist-800-53-r5.json",
 }
-
-MAPPING_OUTPUT_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "finding_id": {"type": "string"},
-        "control_id": {"type": "string"},
-        "framework": {"type": "string"},
-        "citation": {"type": "string"},
-        "rationale": {"type": "string"},
-    },
-    "required": ["finding_id", "control_id", "framework", "citation", "rationale"],
-    "additionalProperties": False,
-}
-
 
 def handler(event, context):
     pr_id = event["pr_id"]
@@ -160,27 +141,22 @@ def handler(event, context):
             skipped_count += 1
             continue
 
-        # Yield rather than be killed: a timeout mid-call loses the call and
-        # the return value, and the state machine cannot tell how far the
-        # pass got. Checked only where a model call is about to start --
-        # findings with no candidate cost nothing and are never the reason.
+        # Yield rather than be killed: a timeout mid-pass loses the return
+        # value, and the state machine cannot tell how far the pass got.
         if _time_left_ms(context) < FINDING_TIME_RESERVE_MS:
             remaining = len(raw_findings) - index
             logger.info("yielding with %d raw finding(s) unexamined", remaining)
             break
 
         try:
-            candidates = [_load_control(c["framework"], c["control_id"]) for c in candidate_refs]
-            mapping = _call_mapping_agent(finding, candidates)
-            if mapping is None:
-                skipped_count += 1
-                continue
-            _write_mapping(finding, mapping)
+            _write_mapping(finding, [_load_control(c["framework"], c["control_id"])
+                                     for c in candidate_refs])
         except Exception:
             # One finding's failure shouldn't abandon the rest of the PR. The
             # finding stays "raw", so a re-run retries it; skipped is for a
-            # decision (no candidate, answer refused), this is for a fault --
-            # a corpus reference that doesn't resolve, the API, DynamoDB.
+            # decision (no candidate), this is for a fault -- a corpus
+            # reference that doesn't resolve, a control with no excerpt,
+            # DynamoDB.
             logger.exception("mapping failed for finding %s", finding.get("finding_id"))
             error_count += 1
             continue
@@ -194,7 +170,7 @@ def handler(event, context):
 
     if remaining and mapped_count == mapped_before:
         # A whole time budget spent without one mapping landing is a fault
-        # (the API down, every call timing out), not a workload. Asking for
+        # (DynamoDB failing every write), not a workload. Asking for
         # another pass would repeat it indefinitely: the failed findings are
         # still raw and still first in the query. Stop, and say so; the
         # findings stay raw for a re-run once whatever it was is fixed.
@@ -211,38 +187,6 @@ def handler(event, context):
         "files": sorted(files),
         "remaining": remaining,
     }
-
-
-def _log_usage(response, **context):
-    """One Embedded Metric Format line per model call, so a run's token
-    spend is a CloudWatch sum rather than an estimate. Same mechanism as
-    iac-scanner's metrics (observability.tf): print(), not logger, because
-    EMF needs the whole log event to be the JSON object. Priced at the
-    model's rates these four numbers are the bill; cache_* are zero until
-    prompt caching is turned on and then say whether it is working. The
-    tests' stub responses carry no usage, hence the getattr.
-    """
-    usage = getattr(response, "usage", None)
-    if usage is None:
-        return
-    metrics = {
-        "InputTokens": getattr(usage, "input_tokens", 0) or 0,
-        "OutputTokens": getattr(usage, "output_tokens", 0) or 0,
-        "CacheReadInputTokens": getattr(usage, "cache_read_input_tokens", 0) or 0,
-        "CacheCreationInputTokens": getattr(usage, "cache_creation_input_tokens", 0) or 0,
-    }
-    dimensions = {"Environment": ENVIRONMENT, "Agent": AGENT_NAME}
-    print(json.dumps({
-        "_aws": {
-            "Timestamp": int(time.time() * 1000),
-            "CloudWatchMetrics": [{
-                "Namespace": METRIC_NAMESPACE,
-                "Dimensions": [sorted(dimensions)],
-                "Metrics": [{"Name": name, "Unit": "Count"} for name in metrics],
-            }],
-        },
-        **dimensions, **metrics, "model": getattr(response, "model", MODEL), **context,
-    }))
 
 
 def _time_left_ms(context):
@@ -298,102 +242,31 @@ def _load_unmapped_rules():
 
 
 def _load_control(framework, control_id):
+    """One candidate as a finding records it: the control, its title, the
+    reviewed excerpt it is cited by, and the corpus key its text came from.
+    A control with no excerpt raises, and its finding stays raw:
+    corpus/test_corpus.py fails on one, so this is a corpus deployed past
+    its tests."""
     key = f"corpus/frameworks/{_FRAMEWORK_FILES[framework]}"
     if key not in _framework_cache:
         obj = s3.get_object(Bucket=ARTIFACTS_BUCKET, Key=key)
         _framework_cache[key] = json.loads(obj["Body"].read())
     control = next(c for c in _framework_cache[key]["controls"] if c["control_id"] == control_id)
+    if not control.get("excerpt"):
+        raise ValueError(f"{framework} {control_id} has no excerpt in {key}")
     return {
         "framework": framework,
         "control_id": control_id,
         "title": control["title"],
-        "text": control["text"],
-        "s3_key": key,
+        "control_text_ref": key,
+        "citation_span": control["excerpt"],
     }
 
 
-def _get_anthropic_client():
-    global _anthropic_client
-    if _anthropic_client is None:
-        secret = secretsmanager.get_secret_value(SecretId=ANTHROPIC_SECRET_ARN)
-        _anthropic_client = anthropic.Anthropic(api_key=secret["SecretString"])
-    return _anthropic_client
-
-
-def _call_mapping_agent(finding, candidates):
-    candidates_text = "\n\n".join(
-        f"- framework: {c['framework']}, control_id: {c['control_id']}\n"
-        f"  title: {c['title']}\n"
-        f"  text: {c['text']}"
-        for c in candidates
-    )
-
-    # The scanner's own words for the rule, when the record has them (added
-    # to iac-scanner 2026-09-21; an older record has only the id). A Trivy
-    # id is a number, and the rationale this call writes is what the
-    # reviewer reads as the reason for the mapping -- it should come from
-    # what the rule says, not from what the model remembers of the number.
-    rule_text = "".join(
-        f"  {key}: {finding[key]}\n" for key in ("title", "description") if finding.get(key)
-    )
-    prompt = (
-        "Scanner finding:\n"
-        f"  source: {finding['source']}\n"
-        f"  rule_id: {finding['rule_id']}\n"
-        f"{rule_text}"
-        f"  severity: {finding['severity']}\n"
-        f"  file: {finding['file']}\n\n"
-        "Candidate controls (pick exactly one -- the single best match):\n"
-        f"{candidates_text}\n\n"
-        f"Return finding_id={finding['finding_id']!r} unchanged, the framework "
-        "and control_id of your chosen candidate exactly as given above, a "
-        "citation that is a verbatim excerpt of under 15 words taken from "
-        "that candidate's text, and a 1-2 sentence rationale that references "
-        "the finding's rule_id."
-    )
-
-    response = _get_anthropic_client().messages.create(
-        model=MODEL,
-        max_tokens=1024,
-        output_config={
-            "effort": "low",
-            "format": {"type": "json_schema", "schema": MAPPING_OUTPUT_SCHEMA},
-        },
-        messages=[{"role": "user", "content": prompt}],
-    )
-    _log_usage(response, finding_id=finding["finding_id"])
-
-    text = next((b.text for b in response.content if b.type == "text"), None)
-    if text is None:
-        logger.error("mapping-agent got no text block for finding %s", finding["finding_id"])
-        return None
-
-    mapping = json.loads(text)
-
-    if mapping["finding_id"] != finding["finding_id"]:
-        logger.error(
-            "mapping-agent finding_id mismatch for %s: got %s",
-            finding["finding_id"], mapping["finding_id"],
-        )
-        return None
-
-    valid = {(c["framework"], c["control_id"]) for c in candidates}
-    if (mapping["framework"], mapping["control_id"]) not in valid:
-        logger.error(
-            "mapping-agent picked a control outside the candidate set for %s: %s/%s",
-            finding["finding_id"], mapping["framework"], mapping["control_id"],
-        )
-        return None
-
-    chosen = next(
-        c for c in candidates
-        if c["framework"] == mapping["framework"] and c["control_id"] == mapping["control_id"]
-    )
-    mapping["control_text_ref"] = chosen["s3_key"]
-    return mapping
-
-
-def _write_mapping(finding, mapping):
+def _write_mapping(finding, controls):
+    """Every candidate, in the corpus's order. There is no per-finding
+    rationale any more: the finding's own title says what is wrong, and
+    each control's excerpt says what the framework asks."""
     table = dynamodb.Table(DYNAMODB_TABLE)
     table.update_item(
         Key={"pk": finding["pk"], "sk": finding["sk"]},
@@ -405,16 +278,7 @@ def _write_mapping(finding, mapping):
         ),
         ExpressionAttributeNames={"#status": "status"},
         ExpressionAttributeValues={
-            ":cm": [{
-                "framework": mapping["framework"],
-                "control_id": mapping["control_id"],
-                "control_text_ref": mapping["control_text_ref"],
-                "citation_span": mapping["citation"],
-                # Not in spec §5's abbreviated FindingRecord shorthand, but kept
-                # since §1's human-review design intent needs the "why", not
-                # just the citation, and the agent already produces it for free.
-                "rationale": mapping["rationale"],
-            }],
+            ":cm": controls,
             ":status": "mapped",
             ":now": datetime.now(timezone.utc).isoformat(),
         },

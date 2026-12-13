@@ -1,7 +1,6 @@
-# mapping-agent Lambda (spec §4.1, §4.4 step 4). Layer zip is built locally
-# by layers/anthropic/build.sh -- run it before `terraform apply` if the zip
-# is missing or stale. Shares the anthropic layer with remediation-agent once
-# that Lambda exists.
+# mapping-agent Lambda (spec §4.1, §4.4 step 4). Maps by lookup since
+# docs/completion.md phase 2 step 5: no model, so no anthropic layer and no
+# API key.
 
 # The handler, and cascadesec_core vendored beside it (portable-runtime-spec
 # §8): still one artifact per function. What the zip holds, by its path in
@@ -42,6 +41,10 @@ data "archive_file" "mapping_agent_handler" {
   }
 }
 
+# The anthropic SDK, for remediation-agent and context-agent. Defined here
+# because mapping-agent was its first user. The zip is built locally by
+# layers/anthropic/build.sh -- run it before planning if it is missing or
+# stale.
 resource "aws_lambda_layer_version" "anthropic" {
   layer_name          = "${var.project}-${var.environment}-anthropic"
   filename            = "${path.module}/../layers/anthropic/anthropic-layer.zip"
@@ -72,28 +75,20 @@ resource "aws_lambda_function" "mapping_agent" {
     mode = "Active"
   }
 
-  layers = [aws_lambda_layer_version.anthropic.arn]
-
-  # One model call per finding, ~3s each, and the handler yields to the
-  # state machine before this runs out (FINDING_TIME_RESERVE_SECONDS). The
-  # timeout is how much of a PR one pass maps, not a ceiling on the PR:
-  # 120s held 38 of a 47-candidate scan and failed the pipeline
-  # (2026-09-18), so it is longer now, and the yield is what makes the
-  # length not matter.
-  timeout     = 300
+  # One DynamoDB write per finding, and the handler yields to the state
+  # machine before this runs out (FINDING_TIME_RESERVE_SECONDS). The timeout
+  # is how much of a PR one pass maps, not a ceiling on the PR. It was 300
+  # when each finding was a ~3s model call; writes take milliseconds.
+  timeout     = 60
   memory_size = 512
 
   environment {
     variables = {
-      DYNAMODB_TABLE       = aws_dynamodb_table.findings.name
-      ARTIFACTS_BUCKET     = aws_s3_bucket.artifacts.bucket
-      # Dimension on the token-usage metrics the handler emits (observability.tf).
-      ENVIRONMENT          = var.environment
-      # Time a finding needs before it starts: one model call, allowing
-      # for a slow one. See mapping-agent's handler.
-      FINDING_TIME_RESERVE_SECONDS = "30"
-      ANTHROPIC_SECRET_ARN = aws_secretsmanager_secret.anthropic_api_key.arn
-      ANTHROPIC_MODEL      = var.mapping_agent_model
+      DYNAMODB_TABLE   = aws_dynamodb_table.findings.name
+      ARTIFACTS_BUCKET = aws_s3_bucket.artifacts.bucket
+      # Time a finding needs before it starts: a framework file's first
+      # fetch and one write, allowing for slow ones. See the handler.
+      FINDING_TIME_RESERVE_SECONDS = "10"
     }
   }
 

@@ -7,22 +7,26 @@
 
 Each labelled pair in cases/*/expected.json names the controls a correct
 mapping of that finding may cite (`expected_controls`, rules in README.md).
-mapping-agent must pick exactly one of the corpus's candidates for a rule,
-and 158 of the 180 pairs have only one, so on most pairs the model makes no
-choice at all. One accuracy figure would mostly measure rule_mappings.json
-and dilute the agent's real choices, so this reports three:
+Until phase 2 step 5, mapping-agent had a model pick exactly one of the
+corpus's candidates for a rule; 158 of the 180 pairs had only one, so on
+most pairs it made no choice at all. Since step 5 it writes every candidate,
+by lookup, so `corpus` is the whole of its accuracy and a run is right on a
+pair when every control it wrote is expected. One accuracy figure would
+mostly measure rule_mappings.json, so this reports three:
 
   corpus      read from the files alone: for each pair, whether every
               candidate is right (the agent cannot be wrong), some are (its
               choice decides), none is (it cannot be right), or there is no
               candidate, and whether no candidate was right to offer.
   choice      from pipeline runs: on the pairs whose candidates are only
-              partly right, how often the agent picked a right one, per run
-              and across runs, since the answer varies.
-  citation    from the same runs: whether each mapped finding's citation is
-              what the prompt asks for, a verbatim excerpt of under 15 words
-              from the chosen control's text. Nothing checks it in the
-              pipeline, and the dashboard shows it in quotation marks.
+              partly right, how often the finding was mapped right, per run
+              and across runs. With a model it varied; by lookup there are
+              no such pairs to score while `corpus` finds none.
+  citation    from the same runs: whether each mapped control's citation is
+              a verbatim excerpt of under 15 words from its text. By lookup
+              it is the reviewed `excerpt`, which corpus/test_corpus.py
+              holds to this already; a run that scores less than all of
+              them verbatim is reading records a model mapped.
 
 The runs are made beforehand, against the deployed stack, with the pipeline
 stopped after mapping:
@@ -75,8 +79,8 @@ def load_pairs(cases_dir=CASES):
 
 
 def load_corpus(corpus=CORPUS):
-    """The candidate lists, and {(framework, id): {title, text}}: mapping-agent
-    shows the model both, so a citation may come from either."""
+    """The candidate lists, and {(framework, id): {title, text}}. A model's
+    citation, before phase 2 step 5, could come from either."""
     mappings = json.loads((corpus / "rule_mappings.json").read_text(encoding="utf-8"))["mappings"]
     controls = {}
     for path in (corpus / "frameworks").glob("*.json"):
@@ -158,7 +162,9 @@ def _in_order(pieces, text):
 def score_run(pairs, mappings, findings):
     """Each labelled pair's findings in one run, scored. `findings` are the
     run's records: file (case/...), source, rule_id, status, and
-    control_mappings once mapped."""
+    control_mappings once mapped. A finding is right when every control it
+    carries is expected: a model wrote one, the lookup writes them all,
+    and one wrong control among right ones is still shown to the reviewer."""
     by_pair = collections.defaultdict(list)
     for f in findings:
         by_pair[(f["file"].split("/", 1)[0], f["source"], f["rule_id"])].append(f)
@@ -168,13 +174,13 @@ def score_run(pairs, mappings, findings):
         for f in by_pair.get((pair["case"], pair["source"], pair["rule_id"]), []):
             chosen = [control(m) for m in f.get("control_mappings") or []]
             if chosen:
-                outcome = "right" if chosen[0] in pair["expected"] else "wrong"
+                outcome = "right" if set(chosen) <= pair["expected"] else "wrong"
             elif kind in (RIGHTLY_EMPTY, MISSED):
                 outcome = "no candidate"
             else:
                 outcome = "not mapped"    # candidates existed; the call failed or was refused
             scored.append({"pair": pair, "kind": kind, "outcome": outcome, "finding": f,
-                           "chosen": chosen[0] if chosen else None})
+                           "chosen": chosen or None})
     return scored
 
 

@@ -16,6 +16,7 @@ export function ControlMapping({ mappings }: ControlMappingProps) {
           <div className="control-item__header">
             <span className="control-item__framework">{m.framework}</span>
             <code className="control-item__id">{m.control_id}</code>
+            {m.title && <span className="control-item__title">{m.title}</span>}
           </div>
           {m.citation_span && (
             <blockquote className="control-item__citation">"{m.citation_span}"</blockquote>

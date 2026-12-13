@@ -792,6 +792,10 @@ textarea {
   color: var(--accent);
 }
 
+.control-item__title {
+  font-weight: 500;
+}
+
 .control-item__citation {
   margin: 0.35rem 0;
   padding-left: 0.75rem;

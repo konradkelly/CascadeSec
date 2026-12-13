@@ -13,10 +13,10 @@ Reference text `mapping-agent` cites when it maps a raw finding to a control
   by Konrad (docs/completion.md phase 2 step 5). `test_corpus.py` holds
   every mapped control to having one and every excerpt to its text.
 - `rule_mappings.json` — maps a scanner finding's `(source, rule_id)` to
-  candidate controls. `mapping-agent` looks a finding up here first and only
-  asks the LLM to pick/cite/explain among those candidates, rather than
-  letting it freely guess a control_id from scratch — this is what keeps
-  citations grounded instead of hallucinated.
+  candidate controls. `mapping-agent` looks a finding up here and writes
+  every candidate, each cited by its `excerpt`. No model is asked (since
+  docs/completion.md phase 2 step 5), so a control_id is never guessed and
+  a citation is never reworded: both come from these files.
 
   A candidate may carry an optional **`target_type`**, which offers it only
   to findings from that target:

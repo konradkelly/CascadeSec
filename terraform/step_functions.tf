@@ -298,7 +298,7 @@ locals {
         Next = "StartMapping"
       }
 
-      # mapping-agent makes one model call per finding and yields before its
+      # mapping-agent makes one write per finding and yields before its
       # timeout with `remaining` > 0 (see its module docstring), carrying
       # mapped_count and files forward on the next event. The first pass
       # needs something to carry, so $.map starts at zero.

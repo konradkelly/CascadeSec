@@ -431,6 +431,14 @@ quotations of the control. Since 2026-11-21 mapping runs on Haiku 5.5, with
 the same 181 of 181 for about a 44th of the cost, and citations a little
 less faithful to the letter ([2026-11-21](#mapping-on-haiku-55-2026-11-21)).
 
+**Since phase 2 step 5 mapping is a lookup, with no model.** A finding
+carries every candidate its rule has, each cited by the excerpt reviewed in
+`corpus/frameworks/`. The sections below are the record of why that was
+safe: every candidate was already right for every labelled pair, and the
+model only added a quotation, which an excerpt held by `test_corpus.py`
+replaces. `run_mapping_eval.py` still scores a run, now as right only when
+every control a finding carries is expected.
+
 ### Why it is three numbers and not one
 
 mapping-agent is handed a rule's candidate controls from `rule_mappings.json`

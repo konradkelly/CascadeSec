@@ -195,7 +195,8 @@ def show(result, out):
     mappings = f.get("control_mappings") or []
     if mappings:
         for m in mappings:
-            out.line(f"  {out.style(m['framework'], 'cyan')} {m['control_id']}")
+            title = f"  {m['title']}" if m.get("title") else ""
+            out.line(f"  {out.style(m['framework'], 'cyan')} {m['control_id']}{title}")
             if m.get("citation_span"):
                 out.wrap(f'"{m["citation_span"]}"', indent=4)
             if m.get("rationale"):
