@@ -536,10 +536,12 @@ claim that the deployed system contradicts.
      changes under one approval.
 
    **Excerpts drafted 2026-12-13**, awaiting Konrad's review: all 87 in
-   `corpus/frameworks/`, 64 of them the most common verbatim citation the
-   2026-11-03 and 2026-11-21 mapping runs wrote for that control, the
-   other 23 picked from text no run had cited. NIST's template brackets
-   are cut and the cut marked. `corpus/test_corpus.py` checks each against
+   `corpus/frameworks/`. 59 are what the 2026-11-03 and 2026-11-21
+   mapping runs cited for that control, exactly or trimmed. For 5 that
+   the runs cited, other words were chosen: four NIST controls, cut
+   around their template brackets with the cut marked, and Kubernetes
+   5.1.6, given the subject the runs left out. 23 are picked from text
+   no run had cited. `corpus/test_corpus.py` checks each against
    its text. The pipeline does not read them until the code change below.
 
    Done when the pipeline maps with no model call, deployed with the corpus
