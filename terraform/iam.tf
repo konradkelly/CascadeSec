@@ -93,7 +93,7 @@ resource "aws_iam_role_policy" "iac_scanner" {
 }
 
 # ---------- mapping-agent ----------
-# Reads raw findings + control corpus, calls Anthropic API, writes control-mapped findings.
+# Reads raw findings + control corpus, writes control-mapped findings. No model.
 
 resource "aws_iam_role" "mapping_agent" {
   name               = "${local.lambda_function_names.mapping_agent}-role"
@@ -117,12 +117,6 @@ data "aws_iam_policy_document" "mapping_agent" {
     sid       = "FindingsReadWrite"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
     resources = [aws_dynamodb_table.findings.arn]
-  }
-
-  statement {
-    sid       = "AnthropicApiKeyRead"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.anthropic_api_key.arn]
   }
 
   # Active tracing needs the function to be able to ship its segments.

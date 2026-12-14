@@ -1,6 +1,6 @@
 resource "aws_secretsmanager_secret" "anthropic_api_key" {
   name        = "${var.project}/${var.environment}/anthropic-api-key"
-  description = "Anthropic API key used by mapping-agent and remediation-agent Lambdas"
+  description = "Anthropic API key used by remediation-agent and context-agent Lambdas"
 }
 
 # Placeholder value — set the real key out-of-band (console or `aws secretsmanager

@@ -80,6 +80,17 @@ def test_each_finding_of_a_labelled_pair_is_scored_by_what_was_chosen():
     ]
 
 
+def test_a_finding_carrying_several_controls_is_right_only_if_every_one_is():
+    """Mapped by lookup, a finding carries every candidate. One wrong
+    control among right ones is still shown to the reviewer as applying."""
+    def carrying(*controls):
+        return {"file": "case-1/main.tf", "source": "trivy", "rule_id": "TWO-ONE-RIGHT",
+                "status": "mapped", "control_mappings": [ref(c) for c in controls]}
+    scored = rme.score_run([pair("TWO-ONE-RIGHT", [B])], MAPPINGS, [carrying(A, B), carrying(B)])
+    assert [s["outcome"] for s in scored] == ["wrong", "right"]
+    assert scored[0]["chosen"] == [A, B]
+
+
 def test_a_finding_in_another_case_is_not_this_pairs():
     scored = rme.score_run([pair("ONE-RIGHT", [A], case="case-1")], MAPPINGS, [finding("ONE-RIGHT", A, case="case-2")])
     assert scored == []
