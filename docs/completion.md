@@ -494,8 +494,11 @@ claim that the deployed system contradicts.
    runs of the `required_elsewhere` gate as merged, scored on the 11
    cases. `#95` changed what remediation reads, since a checkov finding's
    severity is in its prompt and orders its drafts, and it merged without
-   a subset run. The first run on the deployed stack is that check, made
-   late, and becomes the last.
+   a subset run. **First run 2026-12-09** on `main` at `cb6ea58`, after
+   `drift.py` reported no drift: that check, made late, for $1.77. Nothing
+   fell outside the last's range (8, 9 and 8 passed against 10, 7 and 11;
+   every labelled finding mapped right; no suppression, deletion or
+   invalid Terraform). Its three runs are now the last. Done when merged.
 5. **Mapping as a lookup** (C10, C11). Step 1 found that mapping-agent's
    pick never decides anything: since `123b79f` the corpus offers each rule
    only controls that are right for every finding it raises, so all the
@@ -534,16 +537,18 @@ claim that the deployed system contradicts.
      That costs a second click, where a control-wide group puts unrelated
      changes under one approval.
 
-   **Excerpts drafted 2026-12-13**, awaiting Konrad's review: all 87 in
+   **Excerpts drafted 2026-12-13**, reviewed by Konrad and merged (`#99`): all 87 in
    `corpus/frameworks/`. 59 are what the 2026-11-03 and 2026-11-21
    mapping runs cited for that control, exactly or trimmed. For 5 that
    the runs cited, other words were chosen: four NIST controls, cut
    around their template brackets with the cut marked, and Kubernetes
    5.1.6, given the subject the runs left out. 23 are picked from text
    no run had cited. `corpus/test_corpus.py` checks each against
-   its text. The pipeline does not read them until the code change below.
+   its text. Deployed 2026-12-14: the corpus uploaded, the scanner image
+   rebuilt from `3963687` as `ff0506bd` and pinned (`#102`), drift none.
+   The pipeline does not read them until the code change below.
 
-   **The code, in three PRs.** Mapping by lookup, built 2026-12-13:
+   **The code, in three PRs.** Mapping by lookup (`#100`), built 2026-12-13:
    mapping-agent writes every candidate with its title and excerpt and
    has no model, layer, API key or `mapping_agent_model` any more; the
    dashboard and CLI show each control's title; `run_mapping_eval.py`
