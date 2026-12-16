@@ -122,8 +122,10 @@ jobs:
     # DynamoDB Local takes any, and the suite's name nothing real.
     services:
       dynamodb:
-        # amazon/dynamodb-local:2.6.1, by digest.
-        image: amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1
+        # aws-dynamodb-local:2.6.1, by digest, from Amazon's public registry.
+        # Docker Hub has the same image under the same digest, but it has
+        # refused pulls from GitHub's runners (429, 2026-12-16).
+        image: public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1
         ports: ['8000:8000']
     steps:
       - uses: actions/checkout@v4

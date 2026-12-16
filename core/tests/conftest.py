@@ -1,7 +1,7 @@
 """Stores for the conformance suite: memory always, and DynamoDB Local when
 it answers at CASCADESEC_DYNAMODB_ENDPOINT (default http://localhost:8000).
 
-  docker run --rm -p 8000:8000 amazon/dynamodb-local:2.6.1
+  docker run --rm -p 8000:8000 public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:2.6.1
 
 CI sets CASCADESEC_REQUIRE_DYNAMODB=1, which turns "not running" from a
 skip into a failure, so the suite cannot pass there without having held
