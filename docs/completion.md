@@ -498,7 +498,8 @@ claim that the deployed system contradicts.
    `drift.py` reported no drift: that check, made late, for $1.77. Nothing
    fell outside the last's range (8, 9 and 8 passed against 10, 7 and 11;
    every labelled finding mapped right; no suppression, deletion or
-   invalid Terraform). Its three runs are now the last. Done when merged.
+   invalid Terraform). Its three runs were the last until step 5's
+   (2026-12-14, below).
 5. **Mapping as a lookup** (C10, C11). Step 1 found that mapping-agent's
    pick never decides anything: since `123b79f` the corpus offers each rule
    only controls that are right for every finding it raises, so all the
@@ -546,15 +547,24 @@ claim that the deployed system contradicts.
    no run had cited. `corpus/test_corpus.py` checks each against
    its text. Deployed 2026-12-14: the corpus uploaded, the scanner image
    rebuilt from `3963687` as `ff0506bd` and pinned (`#102`), drift none.
-   The pipeline does not read them until the code change below.
+   The pipeline reads them since `#100`, below.
 
-   **The code, in three PRs.** Mapping by lookup (`#100`), built 2026-12-13:
+   **The code, in three PRs.** Mapping by lookup (`#100`), deployed 2026-12-14:
    mapping-agent writes every candidate with its title and excerpt and
    has no model, layer, API key or `mapping_agent_model` any more; the
    dashboard and CLI show each control's title; `run_mapping_eval.py`
    scores a finding right only when every control it carries is
    expected. C11's eligibility rule, then the grouped view by rule, follow
    as their own PRs.
+
+   **Subset run after `#100`, 2026-12-14**, with `drift.py` reporting no
+   drift, for $1.99: 7, 7 and 8 passed against step 4's 8, 9 and 8, and
+   12, 13 and 11 held against 12, 13 and 9. Every labelled finding mapped
+   right, and there was no suppression, deletion or invalid Terraform. One
+   fix accounts for the fall: the same correct CloudFormation change as
+   before, held because each draft now stated an assumption. The eval
+   README § The regression subset has the reading. These runs are now the
+   last.
 
    Done when the pipeline maps with no model call, deployed with the corpus
    uploaded and the scanner image rebuilt (it bakes the corpus), and

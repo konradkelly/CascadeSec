@@ -997,7 +997,39 @@ to the internet, and the right fix adds a CIDR parameter with no default:
   assumption gate describes the same dependence on what the model
   chooses to state.
 
-These runs are **the committed last**.
+These runs were the committed last until the next ones.
+
+**After mapping became a lookup, 2026-12-14.** `#99` and `#100` changed the
+control lines in remediation's prompt: every candidate control instead of
+the model's pick, each with its reviewed excerpt instead of the model's
+quotation. Three runs on the stack deployed from `main`, at `f7ba501` and
+with `drift.py` reporting no drift, check that: `regress-20261214-2118-1`
+to `-3`, for $1.99 in all.
+
+| | 2026-12-09 | 2026-12-14 |
+|---|---|---|
+| Fixes passed | 8, 9, 8 | 7, 7, 8 |
+| Held | 12, 13, 9 | 12, 13, 11 |
+| Labelled findings mapped right | 20 of 20 each | 20 of 20 each |
+| Faithful citations | 34 of 34 each | 37 of 37 each |
+| Suppressions, deleted resources, invalid Terraform | none | none |
+
+There are three more citations a run because a finding now carries every
+candidate. Two things were flagged: the total passed, and the
+CloudFormation SSH fix, which passed in 3 of 3 and is now held in 3 of 3.
+That fix accounts for the fall in the total. The two other findings that
+moved did so by one pass each, in opposite directions.
+
+All six drafts of the CloudFormation fix replace `0.0.0.0/0` with an
+`AdminCidr` parameter that has no default, and all six clear the finding.
+This time each also listed an assumption, that the admins connect from one
+known range and anyone outside it loses SSH, and the assumption gate held
+it. That is the variation described above for the open-port cases: in the
+six runs under the same gates before this change, the fix passed in 4.
+Three runs cannot show that the new excerpt, which no longer says "such as
+22 (SSH)", played no part. If it did, the cost is a review, not a wrong
+fix let through. The change is kept, and these runs are **the committed
+last**.
 
 ## How the labels were produced, and what happened to them
 
