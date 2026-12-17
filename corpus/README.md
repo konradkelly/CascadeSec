@@ -45,7 +45,11 @@ Reference text `mapping-agent` cites when it maps a raw finding to a control
   it with the current scanners). `mapping-agent` copies the reason onto the
   finding as `unmapped_reason`, and a rule in neither section gets
   `unreviewed` -- the only one of the four that is a backlog. The dashboard
-  groups raw findings by it. Added 2026-10-11; see below.
+  groups raw findings by it. Added 2026-10-11; see below. The reason also
+  decides whether a raw finding gets a fix: every one does except on rules
+  triaged `hygiene` or `not-fixable` (docs/completion.md phase 2 step 5,
+  C11). So a rule no edit to the file can clear must be triaged
+  `not-fixable`; leaving it out of both sections gets it drafted.
 - `checkov_severity.json` — a severity for each checkov rule seen to
   fire (225 of the scanner's 1,243 checkov checks; the rest are
   docs/completion.md phase 4 step 6), because
@@ -343,6 +347,12 @@ reviewer attention on a fix that cannot exist. Unmapped, they still appear in
 the findings list at status `raw`, which is the honest outcome: the scanner
 reported something, we are not hiding it, and we are not pretending we can
 fix it. §8.1 is untouched.
+
+*Since C11 (2026-12-17) un-mapping a rule no longer keeps its findings from
+being drafted: a raw finding is drafted unless its rule is triaged `hygiene`
+or `not-fixable`. A rule like these is now triaged `not-fixable` in the
+`unmapped` section. These four need nothing: Trivy no longer reads ARM (next
+section), and on Terraform they are mapped and fixable.*
 
 Revisit on the next Trivy bump. If the adapter starts reading these
 properties, the mappings are four lines.

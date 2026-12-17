@@ -30,9 +30,10 @@ export const DRAFTED_STATUSES = new Set<Finding['status']>(['fix-proposed', 'nee
 function groupKeyOf(finding: Finding): Pick<FixGroup, 'key' | 'target_type' | 'framework' | 'control_id'> {
   const target_type = finding.target_type ?? 'unknown'
   const mapping = finding.control_mappings?.[0]
-  // A drafted fix always has a mapping (remediation only touches mapped
-  // findings), but a record from before control_mappings was written this
-  // way should still land somewhere visible rather than vanish.
+  // A fix drafted with no control (C11), or a record from before
+  // control_mappings was written this way, is grouped by its rule, so it
+  // lands somewhere visible rather than vanishing. Phase 2 step 5 moves
+  // every group to the rule.
   const framework = mapping?.framework ?? finding.source
   const control_id = mapping?.control_id ?? finding.rule_id
   return { key: `${target_type}|${framework}:${control_id}`, target_type, framework, control_id }

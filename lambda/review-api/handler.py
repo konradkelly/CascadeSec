@@ -664,7 +664,10 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
     reverse index and no need for one: chains are per-file and the partition
     is a single PR's findings.
 
-    Two relationships qualify, and they reopen differently:
+    Two relationships qualify, and they reopen differently. "mapped" below
+    is a finding with controls; one drafted without any (C11) goes back to
+    raw, keeping its unmapped_reason, which is what decides whether the next
+    run drafts it (_reopened_status).
 
     - A fix drafted on top of this one (this id in its applies_after) goes to
       mapped with stale_reason set, so the dashboard can say *why* a fix it
@@ -698,7 +701,7 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
         )
         superseded_because = (
             f"The fix that had cleared this finding, {changed_finding_id}, was edited by "
-            f"{actor} at {now}, so it may no longer clear it. Returned to mapped for a "
+            f"{actor} at {now}, so it may no longer clear it. Reopened for a "
             "fix of its own."
         )
     else:
@@ -709,7 +712,7 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
         )
         superseded_because = (
             f"The fix that had cleared this finding, {changed_finding_id}, was rejected by "
-            f"{actor} at {now}, so nothing clears it now. Returned to mapped for a fix of "
+            f"{actor} at {now}, so nothing clears it now. Reopened for a fix of "
             "its own."
         )
 
@@ -743,7 +746,7 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
                 Key={"pk": f"PR#{pr_id}", "sk": f"FINDING#{candidate_id}"},
                 UpdateExpression="SET #status = :status, updated_at = :now REMOVE superseded_by",
                 ExpressionAttributeNames={"#status": "status"},
-                ExpressionAttributeValues={":status": "mapped", ":now": now},
+                ExpressionAttributeValues={":status": _reopened_status(candidate), ":now": now},
             )
             if superseder == changed_finding_id:
                 note = superseded_because
@@ -752,7 +755,7 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
                     f"The fix that had cleared this finding, {superseder}, is being redrafted "
                     f"because its own prerequisite {changed_finding_id} was {action} by {actor} "
                     f"at {now}. Whether the redraft still clears it is not yet known. "
-                    "Returned to mapped for a fix of its own."
+                    "Reopened for a fix of its own."
                 )
             _write_system_event(table, pr_id, candidate_id, now, note)
             reopened.append(candidate_id)
@@ -774,7 +777,7 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
             ),
             ExpressionAttributeNames={"#status": "status"},
             ExpressionAttributeValues={
-                ":status": "mapped",
+                ":status": _reopened_status(candidate),
                 ":reason": because,
                 ":now": now,
             },
@@ -787,6 +790,13 @@ def _reopen_dependents(pr_id, changed_finding_id, action, actor, now):
             "%s of %s reopened dependent findings %s", action, changed_finding_id, reopened,
         )
     return reopened
+
+
+def _reopened_status(finding):
+    """mapped if the finding carries controls, raw if it never did. Must
+    stay identical to cascadesec_core.mapping.reopened_status and
+    remediation-agent's copy (corpus/test_corpus.py)."""
+    return "mapped" if finding.get("control_mappings") else "raw"
 
 
 def _write_system_event(table, pr_id, finding_id, now, notes):

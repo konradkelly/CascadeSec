@@ -32,6 +32,7 @@ def finding(fid, rule, path, line, severity="HIGH", source="trivy", file=SOURCE,
             "target_type": "cdk", "source": source, "rule_id": rule, "severity": severity,
             "file": TEMPLATE, "resource": path or "", "title": f"title of {rule}",
             "line_range": [3, 7],
+            "control_mappings": [{"framework": "CIS-AWS-1.4", "control_id": "2.1.1"}],
             "origin": {"app": "infra", "file": file, "line": line, "construct_path": path,
                        "logical_id": logical_id, "type": "AWS::S3::Bucket", "assignments": []}}
 

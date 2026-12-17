@@ -15,8 +15,8 @@ execution ends badly:
                 files and patch hunks for report; find CDK apps, and for the
                 ones the sandbox may run, keep the whole project for it
                 (docs/sandbox-spec.md §9 step 2)
-  select_files  on a Draft fixes run, the changed files that hold a mapped
-                finding -- what the Remediate Map iterates
+  select_files  on a Draft fixes run, the changed files that hold a finding
+                awaiting a fix -- what the Remediate Map iterates
   report        complete the check run: summary, annotations on the lines the
                 PR adds, the Draft fixes button; on a fixes run, post each
                 file's verified fix as suggested changes
@@ -592,10 +592,10 @@ def replace_snapshot(pr_id, kept):
 
 def select_files(event):
     """The Remediate Map's items on a GitHub run: changed files with a finding
-    still "mapped", or with a stale fix. Not mapping-agent's `files`, which
-    lists only what that pass mapped -- on a Draft fixes run every finding was
-    mapped by the push before it, so that list is empty and nothing would be
-    remediated.
+    that awaits a fix (_awaits_fix), or with a stale fix. Not mapping-agent's
+    `files`, which lists only what that pass examined -- on a Draft fixes run
+    every finding was mapped or tagged by the push before it, so that list is
+    empty and nothing would be remediated.
 
     A stale fix was drafted on a version of the file the PR has since moved
     past. remediation-agent reopens and redrafts it, but only on a file it is
@@ -606,8 +606,8 @@ def select_files(event):
     changed = set(event.get("changed_files") or [])
     on_changed = [f for f in query_findings(pr_id)
                   if work_file(f) in changed and not f.get("no_longer_detected")]
-    mapped = {work_file(f) for f in on_changed if f.get("status") == "mapped"}
-    files = sorted(mapped | stale_files(pr_id, [f for f in on_changed if work_file(f) not in mapped]))
+    awaiting = {work_file(f) for f in on_changed if _awaits_fix(f)}
+    files = sorted(awaiting | stale_files(pr_id, [f for f in on_changed if work_file(f) not in awaiting]))
     carried = event.get("map") or {}
     return {**carried, "files": files, "remaining": 0}
 
@@ -641,6 +641,27 @@ def stale_files(pr_id, findings):
         if any(_stale_reason(f, snapshot_sha256) for f in fixes):
             stale.add(path)
     return stale
+
+
+# Triage reasons whose findings get no fix (docs/completion.md phase 2 step
+# 5, C11). A copy of cascadesec_core.mapping's; corpus/test_corpus.py holds
+# them equal.
+NO_FIX_REASONS = {"hygiene", "not-fixable"}
+
+
+def _awaits_fix(finding):
+    """Whether a Draft fixes run would draft this finding: it has no fix
+    yet, and C11 does not exclude it -- mapped, not-drafted, or raw with a
+    triage reason outside NO_FIX_REASONS.
+
+    Must stay identical to remediation-agent's copy, which drafts by it
+    (corpus/test_corpus.py). A drift offers the button for a file the run
+    then leaves alone, or never offers it."""
+    status = finding.get("status")
+    if status in ("mapped", "not-drafted"):
+        return True
+    reason = finding.get("unmapped_reason")
+    return status == "raw" and bool(reason) and reason not in NO_FIX_REASONS
 
 
 def _stale_reason(finding, snapshot_sha256):
@@ -723,9 +744,9 @@ def report(event):
     on_changed = [f for f in findings if work_file(f) in changed]
     # The same test select_files makes, so the button is offered exactly when
     # the run it starts has something to do. Stale fixes are only looked for
-    # when nothing is mapped: each is a snapshot read.
+    # when nothing awaits a fix: each is a snapshot read.
     offer_fixes = (not remediate) and (
-        any(f.get("status") == "mapped" for f in on_changed)
+        any(_awaits_fix(f) for f in on_changed)
         or bool(stale_files(pr_id, on_changed)))
 
     title = (f"{len(on_added)} finding(s) on lines this PR adds" if on_added
@@ -954,8 +975,9 @@ def build_summary(*, state, findings, on_added, posted, held, remediate, offer_f
             lines += [PASSED_MEANS, ""]
         lines += offer_section(offer, button=commit_button)
     elif offer_fixes:
-        lines += ["**Draft fixes** (above) drafts and self-checks a fix for each mapped finding "
-                  "in the files this PR changes, redrafts any fix whose file has changed since "
+        lines += ["**Draft fixes** (above) drafts and self-checks a fix for each finding "
+                  "in the files this PR changes, except those on rules triaged as hygiene or "
+                  "not fixable in the file, redrafts any fix whose file has changed since "
                   "it was drafted, and posts the ones that pass as suggestions. "
                   "It makes model calls, so it waits to be asked.", ""]
 

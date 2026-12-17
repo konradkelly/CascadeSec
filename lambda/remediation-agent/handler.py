@@ -1,7 +1,9 @@
 """remediation-agent Lambda (spec §4.1, §4.4 step 5; docs/remediation-agent-spec.md).
 
-For each finding with status "mapped" under a PR, drafts a corrected version
-of the offending file via the Anthropic API, computes a unified diff against
+For each finding under a PR that awaits a fix -- mapped, left undrafted by an
+earlier run's budget, or raw on a rule not triaged hygiene or not-fixable
+(docs/completion.md phase 2 step 5, C11; see _awaits_fix) -- drafts a
+corrected version of the offending file via the Anthropic API, computes a unified diff against
 the original in code, then proves the fix works by re-invoking
 iac-scanner (persist=false) against the patched content and comparing
 (source, rule_id) pairs before/after. self_check_passed is always computed
@@ -11,7 +13,7 @@ guarantee.
 Computing it from the rescan is only sound while the rescan actually happened.
 A scanner that crashed, and a file the scanner could not parse, both report
 zero findings, which the comparison would read as the finding having been
-cleared. So a failed invocation is raised (the finding stays "mapped" for a
+cleared. So a failed invocation is raised (the finding keeps its status for a
 retry) and a reported parse error short-circuits to needs-human-only before
 any verdict is computed.
 
@@ -261,6 +263,11 @@ CFN_TYPE_RE = re.compile(r"""^[ \t]*Type:[ \t]*['"]?([A-Za-z0-9:_-]+)""")
 # instead (the CDK section below). mapping-agent keeps the same set.
 DETECTION_ONLY_TARGET_TYPES = {"cdk", "pulumi"}
 
+# Triage reasons whose findings get no fix (C11). A copy of
+# cascadesec_core.mapping's, which mapping-agent runs; corpus/test_corpus.py
+# holds them equal.
+NO_FIX_REASONS = {"hygiene", "not-fixable"}
+
 
 def handler(event, context):
     pr_id = event["pr_id"]
@@ -279,8 +286,8 @@ def handler(event, context):
     # by the CDK path, which the pipeline reaches with the source file as
     # `file`. Never here, by the template's name: the template is not a
     # file anyone wrote, and this path has no re-synth to verify against.
-    mapped_findings = [f for f in _query_mapped_findings(pr_id, only_file)
-                       if f.get("target_type") not in DETECTION_ONLY_TARGET_TYPES]
+    open_findings = [f for f in _query_open_findings(pr_id, only_file)
+                     if f.get("target_type") not in DETECTION_ONLY_TARGET_TYPES]
 
     # Counters start from the previous continuation's, so the number the
     # state machine reports for a file is the file's total, not the last
@@ -296,8 +303,8 @@ def handler(event, context):
     remaining = 0
     resume_at = None
 
-    groups = list(_group_by_file(mapped_findings))
-    # A file can have nothing mapped and still need drafting: a fix on it may
+    groups = list(_group_by_file(open_findings))
+    # A file can have nothing open and still need drafting: a fix on it may
     # be stale, which only the file's own records can say (below). The
     # pipeline asks for such a file by name (github-gateway's select_files).
     if only_file and not groups:
@@ -318,7 +325,10 @@ def handler(event, context):
             # push landing meanwhile replaces the snapshot, and reopening
             # the resume root then would unpick the chain mid-run.
             reopened = [] if resume_from else _reopen_stale_fixes(pr_id, file_path, on_file)
-            findings = sorted(findings + reopened, key=_remediation_order)
+            # A reopened finding whose rule has since been triaged out goes
+            # back to raw and stays there.
+            findings = sorted(findings + [f for f in reopened if _awaits_fix(f)],
+                              key=_remediation_order)
             if not findings:
                 continue
             base_content, baseline_counts, baseline_triples, applies_after, base_sha256 = _chain_root(
@@ -422,7 +432,7 @@ def handler(event, context):
                 )
             except Exception:
                 # One finding's failure shouldn't abandon the rest of the file.
-                # Status stays "mapped", so a re-run retries this finding. The
+                # The status is unchanged, so a re-run retries this finding. The
                 # chain is not advanced, so the next finding is drafted against
                 # the same base as this one was.
                 logger.exception("remediation failed for finding %s", finding.get("finding_id"))
@@ -675,7 +685,7 @@ def _chain_root(pr_id, file_path, resume_from=None, on_file=None):
     -- then the chain starts from the *last* accepted fix's corrected file, so
     everything drafted now is drafted on top of what a reviewer has already
     said yes to. That is what makes a reopened dependent recoverable: after a
-    reviewer edits f1, f2 goes back to mapped and is redrafted here against
+    reviewer edits f1, f2 is reopened and redrafted here against
     the edited f1, not against a snapshot that never had f1 in it.
     docs/reviewer-edit-spec.md §2.3.
 
@@ -786,15 +796,16 @@ def _stale_reason(finding, snapshot_sha256):
 
 
 def _reopen_stale_fixes(pr_id, file_path, on_file):
-    """Send this file's stale fixes back to mapped, and return every finding
-    that is now there to be drafted.
+    """Reopen this file's stale fixes, and return every finding reopened.
+    Each goes back to mapped, or to raw if it never had a control
+    (_reopened_status).
 
     A fix's corrected file is a whole file, so it may only replace the
     version it was drafted on (write-back-spec §5.3). Once the PR's head has
     moved under it, it can be neither posted nor committed, and a chain
     rooted on it would carry the old file forward. Before this, a stale fix
-    stayed fix-proposed or resolved for good: Draft fixes drafts only mapped
-    findings, so "run Draft fixes again" -- the hold message's advice --
+    stayed fix-proposed or resolved for good: Draft fixes drafts only
+    findings that await a fix, so "run Draft fixes again" -- the hold message's advice --
     did nothing (write-back-spec §8). The whole chain goes together, since
     every link records the same base.
 
@@ -822,8 +833,8 @@ def _reopen_stale_fixes(pr_id, file_path, on_file):
             continue
         because = (f"This fix is stale: {reason}. A fix is a whole corrected file, so it can "
                    "only replace the version it was drafted on; over any other it would revert "
-                   "what changed. Returned to mapped to be redrafted on the file as it is now.")
-        if _conditional_reopen(table, finding, "SET #status = :mapped, "
+                   "what changed. Reopened to be redrafted on the file as it is now.")
+        if _conditional_reopen(table, finding, "SET #status = :reopened, "
                                "proposed_fix.stale_reason = :reason, updated_at = :now",
                                {":reason": because}, now):
             _write_system_event(table, pr_id, finding["finding_id"], now, because)
@@ -835,8 +846,8 @@ def _reopen_stale_fixes(pr_id, file_path, on_file):
             continue
         because = (f"The fix that had cleared this finding, {finding['superseded_by']}, is "
                    "stale and is being redrafted. Whether the redraft still clears it is not "
-                   "yet known. Returned to mapped for a fix of its own.")
-        if _conditional_reopen(table, finding, "SET #status = :mapped, updated_at = :now "
+                   "yet known. Reopened for a fix of its own.")
+        if _conditional_reopen(table, finding, "SET #status = :reopened, updated_at = :now "
                                "REMOVE superseded_by", {}, now):
             _write_system_event(table, pr_id, finding["finding_id"], now, because)
             reopened.append(finding)
@@ -848,15 +859,17 @@ def _reopen_stale_fixes(pr_id, file_path, on_file):
 
 
 def _conditional_reopen(table, finding, update_expression, values, now):
-    """Move one finding to mapped if its status is still what was read.
-    Returns whether it moved; updates the record in place if so."""
+    """Move one finding back to mapped, or raw (_reopened_status), if its
+    status is still what was read. Returns whether it moved; updates the
+    record in place if so."""
+    reopened = _reopened_status(finding)
     try:
         table.update_item(
             Key={"pk": finding["pk"], "sk": finding["sk"]},
             UpdateExpression=update_expression,
             ConditionExpression="#status = :was",
             ExpressionAttributeNames={"#status": "status"},
-            ExpressionAttributeValues={":mapped": "mapped", ":was": finding["status"],
+            ExpressionAttributeValues={":reopened": reopened, ":was": finding["status"],
                                        ":now": now, **values},
         )
     except ClientError as e:
@@ -864,7 +877,7 @@ def _conditional_reopen(table, finding, update_expression, values, now):
             raise
         logger.info("finding %s changed while being reopened; left as it is", finding["finding_id"])
         return False
-    finding["status"] = "mapped"
+    finding["status"] = reopened
     if "REMOVE superseded_by" in update_expression:
         finding.pop("superseded_by", None)
     return True
@@ -886,26 +899,49 @@ def _write_system_event(table, pr_id, finding_id, now, notes):
     })
 
 
-def _query_mapped_findings(pr_id, only_file=None):
-    """Findings with a control and no fix yet: mapped, and not-drafted from a
-    run whose budget for the file ran out. Both are the same thing to this
-    loop -- something to draft, or to supersede if a fix already cleared it."""
+def _query_open_findings(pr_id, only_file=None):
+    """Findings that await a fix (_awaits_fix): something to draft, or to
+    supersede if a fix already cleared it. The query reads every status
+    _awaits_fix can accept, and the rule itself is applied here in code, so
+    there is one statement of it and not a second in a filter expression."""
     table = dynamodb.Table(DYNAMODB_TABLE)
     names = {"#status": "status"}
     values = {":pk": f"PR#{pr_id}", ":sk_prefix": "FINDING#",
-              ":status": "mapped", ":not_drafted": "not-drafted"}
-    filter_expression = "#status IN (:status, :not_drafted)"
+              ":mapped": "mapped", ":not_drafted": "not-drafted", ":raw": "raw"}
+    filter_expression = "#status IN (:mapped, :not_drafted, :raw)"
     if only_file:
         names["#file"] = "file"
         values[":file"] = only_file
         filter_expression += " AND #file = :file"
-    return _query_all(
+    return [f for f in _query_all(
         table,
         KeyConditionExpression="pk = :pk AND begins_with(sk, :sk_prefix)",
         FilterExpression=filter_expression,
         ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
-    )
+    ) if _awaits_fix(f)]
+
+
+def _awaits_fix(finding):
+    """Whether this finding gets a fix drafted: it has none yet, and C11
+    does not exclude it -- mapped, not-drafted, or raw with a triage reason
+    outside NO_FIX_REASONS. Raw with no reason was never examined.
+
+    Must stay identical to cascadesec_core.mapping.awaits_fix, which
+    mapping-agent lists files by, and to github-gateway's copy, which
+    offers Draft fixes (corpus/test_corpus.py)."""
+    status = finding.get("status")
+    if status in ("mapped", "not-drafted"):
+        return True
+    reason = finding.get("unmapped_reason")
+    return status == "raw" and bool(reason) and reason not in NO_FIX_REASONS
+
+
+def _reopened_status(finding):
+    """mapped if the finding carries controls, raw if it never did. Must
+    stay identical to cascadesec_core.mapping.reopened_status and
+    review-api's copy (corpus/test_corpus.py)."""
+    return "mapped" if finding.get("control_mappings") else "raw"
 
 
 def _flagged_lines(original_content, finding, context=2):
@@ -952,7 +988,7 @@ def _get_anthropic_client():
 
 def _ask_context_agent(pr_id, questions):
     """context-agent's answers, in question order. A failed invocation is
-    raised: the finding stays "mapped" for a retry, which beats drafting on
+    raised: the finding keeps its status for a retry, which beats drafting on
     an answer that was never given."""
     payload = {"pr_id": pr_id, "s3_prefix": f"scans/{pr_id}/", "questions": questions}
     response = lambda_client.invoke(
@@ -1679,7 +1715,7 @@ def _invoke_self_check(pr_id, finding_id):
     if "FunctionError" in response:
         # Covers iac-scanner's ScannerError -- a tool that crashed or
         # timed out rather than one that scanned clean. Raising leaves the
-        # finding at status "mapped" so a re-run retries it, which is the right
+        # finding's status as it was, so a re-run retries it, which is the right
         # outcome: nothing was learned about this fix either way.
         raise RuntimeError(f"iac-scanner self-check invocation failed: {result}")
     # scan_errors is absent from responses produced before the scanner reported
@@ -2068,11 +2104,10 @@ def _remediate_cdk_file(event, context):
     run = _cdk_run_for(carry, app)
     if not event.get("cdk"):
         # This run's first look at the file. A fix drafted on an older
-        # version of it can neither land nor be built on: back to mapped,
-        # to be redrafted with the rest (as the path above does).
+        # version of it can neither land nor be built on: reopened, to be
+        # redrafted with the rest (as the path above does).
         _reopen_stale_fixes(pr_id, source, on_source)
-    open_now = [f for f in on_source
-                if f.get("status") in ("mapped", "not-drafted") and not f.get("no_longer_detected")]
+    open_now = [f for f in on_source if _awaits_fix(f) and not f.get("no_longer_detected")]
     if run is None:
         # Nothing to re-synthesize on: the app did not synthesize in this
         # run (the sandbox was off, or the app failed). Retried next run.

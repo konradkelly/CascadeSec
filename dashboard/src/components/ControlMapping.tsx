@@ -1,11 +1,24 @@
-import type { ControlMapping as ControlMappingType } from '../types/finding'
+import { REASON_DESCRIPTIONS, REASON_LABELS } from '../review/unmapped'
+import type { ControlMapping as ControlMappingType, UnmappedReason } from '../types/finding'
 
 interface ControlMappingProps {
   mappings?: ControlMappingType[]
+  /** Why there is no control, when mapping-agent recorded one. A finding
+   *  keeps it after a fix is drafted for it (C11), so the panel says why
+   *  the fix cites nothing. */
+  unmappedReason?: UnmappedReason
 }
 
-export function ControlMapping({ mappings }: ControlMappingProps) {
+export function ControlMapping({ mappings, unmappedReason }: ControlMappingProps) {
   if (!mappings?.length) {
+    if (unmappedReason) {
+      return (
+        <div>
+          <p>No control mapped: {REASON_LABELS[unmappedReason]}.</p>
+          <p className="muted">{REASON_DESCRIPTIONS[unmappedReason]}</p>
+        </div>
+      )
+    }
     return <p className="muted">Not yet mapped to a framework control.</p>
   }
 

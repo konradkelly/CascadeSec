@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,754, counted by collection on 2026-12-13 | 1,629 Python (Lambdas 932, CLI 246, corpus 315, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 113, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,784, counted by collection on 2026-12-17 | 1,658 Python (Lambdas 956, CLI 247, corpus 319, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 114, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -554,8 +554,17 @@ claim that the deployed system contradicts.
    has no model, layer, API key or `mapping_agent_model` any more; the
    dashboard and CLI show each control's title; `run_mapping_eval.py`
    scores a finding right only when every control it carries is
-   expected. C11's eligibility rule, then the grouped view by rule, follow
-   as their own PRs.
+   expected. C11's eligibility rule, built 2026-12-17 (`#105`): the
+   rule is `awaits_fix` in `core/cascadesec_core/mapping.py` -- mapped,
+   not-drafted, or raw with a triage reason other than `hygiene` and
+   `not-fixable` (raw with none was never examined). mapping-agent lists
+   the files of such raw findings for remediation; remediation-agent
+   drafts by its copy, github-gateway selects files and offers Draft fixes
+   by its own, and `corpus/test_corpus.py` holds the copies to the core's.
+   A reopened fix goes back to mapped if its finding has controls and to
+   raw if it never had any, keeping its reason. The dashboard and CLI say
+   why a fix cites no control. The grouped view by rule follows as its own
+   PR.
 
    **Subset run after `#100`, 2026-12-14**, with `drift.py` reporting no
    drift, for $1.99: 7, 7 and 8 passed against step 4's 8, 9 and 8, and
@@ -831,7 +840,7 @@ phase 1 ──▶ phase 2 ──────────────▶ phase 3,
 | C8 | §4's other proposed items out of 1.0 | **Accepted 2026-11-28** (Konrad) |
 | C9 | The eval before the refactor (§5, §6) | Proposed |
 | C10 | Mapping as a lookup: every candidate, one reviewed excerpt per control, and no model call (phase 2 step 5) | **Accepted 2026-11-28** (Konrad) |
-| C11 | Which findings get a fix is remediation's own rule, not whether a control was found (phase 2 step 5) | **Accepted 2026-11-28** (Konrad). The rule itself is proposed there: every finding except those on rules triaged `hygiene` or `not-fixable` |
+| C11 | Which findings get a fix is remediation's own rule, not whether a control was found (phase 2 step 5) | **Accepted 2026-11-28** (Konrad). The rule **decided 2026-12-13** (Konrad): every finding except those on rules triaged `hygiene` or `not-fixable` |
 | C12 | Statuses shown as stages (Approved, Committed, No longer detected), with the stored value unchanged (phase 1 step 6) | **Accepted 2026-11-28** (Konrad) |
 | C13 | What `scan` and the hook do with a finding that has no severity (phase 1 step 7) | An explicit option, **accepted 2026-11-28** (Konrad). Defaults **settled 2026-11-30** (Konrad) from step 7's count: both leave them out and say how many; `--unrated count` includes them. The hook counting them, proposed first, would block pushes on Checkov's Kubernetes hygiene |
 | C14 | Phase 3 builds the path from a scan to a fix in the working tree first, and `serve` last (§5) | **Accepted 2026-11-28** (Konrad) |

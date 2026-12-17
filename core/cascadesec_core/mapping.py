@@ -16,6 +16,14 @@ DETECTION_ONLY_TARGET_TYPES = {"cdk", "pulumi"}
 # `unmapped` section does not name it.
 UNREVIEWED = "unreviewed"
 
+# Triage reasons whose findings get no fix (docs/completion.md phase 2 step
+# 5, C11): `hygiene` is conventions rather than exposure, and `not-fixable`
+# means no edit to the file clears the rule, so a draft would fail its
+# self-check on every run. Every other finding is drafted, a control or not:
+# mapping is a label, and whether a fix is worth drafting is remediation's
+# own question.
+NO_FIX_REASONS = {"hygiene", "not-fixable"}
+
 
 def candidates_for(rule_mappings, finding):
     """The candidate controls that apply to this finding.
@@ -55,3 +63,30 @@ def unmapped_reason(unmapped_rules, finding):
     the corpus."""
     entry = unmapped_rules.get(f"{finding['source']}:{finding['rule_id']}")
     return entry["reason"] if entry else UNREVIEWED
+
+
+def awaits_fix(finding):
+    """Whether remediation drafts a fix for this finding: it has none yet,
+    and C11 does not exclude it. That is a mapped finding, one a run's
+    budget left undrafted, and a raw one whose rule was triaged for any
+    reason but NO_FIX_REASONS. A raw finding with no reason was never
+    examined -- outside the files a GitHub run maps, or its mapping failed
+    and will be retried -- so nothing has been decided about it yet.
+
+    remediation-agent and github-gateway keep copies, held to this one by
+    corpus/test_corpus.py: one drafts by it, the other offers Draft fixes by
+    it, and a drift offers a button whose run does nothing."""
+    status = finding.get("status")
+    if status in ("mapped", "not-drafted"):
+        return True
+    reason = finding.get("unmapped_reason")
+    return status == "raw" and bool(reason) and reason not in NO_FIX_REASONS
+
+
+def reopened_status(finding):
+    """The status a finding goes back to when its fix, or the fix that
+    superseded it, is undone: mapped if it carries controls, raw if it
+    never did. Raw keeps its unmapped_reason, so awaits_fix still says
+    whether it is drafted again. remediation-agent and review-api keep
+    copies, held to this one by corpus/test_corpus.py."""
+    return "mapped" if finding.get("control_mappings") else "raw"

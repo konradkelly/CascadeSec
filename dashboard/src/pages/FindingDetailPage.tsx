@@ -236,7 +236,7 @@ export function FindingDetailPage() {
 
       <section className="panel">
         <h2>Control mapping</h2>
-        <ControlMapping mappings={finding.control_mappings} />
+        <ControlMapping mappings={finding.control_mappings} unmappedReason={finding.unmapped_reason} />
       </section>
 
       {finding.status === 'superseded' && (

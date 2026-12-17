@@ -89,7 +89,8 @@ export function UnmappedFindings({ prId, findings }: UnmappedFindingsProps) {
     <section className="unmapped" aria-labelledby="unmapped-heading">
       <h2 id="unmapped-heading">Reported by the scanner, no control mapped ({total})</h2>
       <p className="muted">
-        Not hidden, and not review work: nothing is drafted for these. Grouped by why they have no
+        No fix to review yet. A fix is drafted for each, except on rules triaged as hygiene or not
+        fixable in the file, and a drafted one moves to the table above. Grouped by why they have no
         control, one row per rule.
       </p>
       {groups.map((g) => (

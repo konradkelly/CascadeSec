@@ -380,7 +380,7 @@ def test_select_files_takes_changed_files_with_mapped_findings():
     findings = [
         {"file": "a.tf", "status": "mapped"},
         {"file": "b.tf", "status": "mapped"},             # not changed
-        {"file": "c.tf", "status": "raw"},                # not mapped
+        {"file": "c.tf", "status": "raw"},                # never examined
         {"file": "d.tf", "status": "mapped", "no_longer_detected": "t"},
     ]
     with patch.object(handler, "query_findings", return_value=findings):
@@ -389,6 +389,24 @@ def test_select_files_takes_changed_files_with_mapped_findings():
                                   "map": {"mapped_count": 0, "files": [], "remaining": 0}}, None)
     assert result["files"] == ["a.tf"]
     assert result["mapped_count"] == 0
+
+
+def test_select_files_takes_what_c11_drafts_control_or_not():
+    """docs/completion.md phase 2 step 5: a fix for every finding except
+    those on rules triaged hygiene or not-fixable. A not-drafted finding is
+    one an earlier run's budget ran out on; the run drafts it too."""
+    findings = [
+        {"file": "unreviewed.tf", "status": "raw", "unmapped_reason": "unreviewed"},
+        {"file": "no-control.tf", "status": "raw", "unmapped_reason": "no-control"},
+        {"file": "hygiene.tf", "status": "raw", "unmapped_reason": "hygiene"},
+        {"file": "not-fixable.tf", "status": "raw", "unmapped_reason": "not-fixable"},
+        {"file": "budget.tf", "status": "not-drafted"},
+    ]
+    with patch.object(handler, "query_findings", return_value=findings):
+        result = handler.handler({"action": "select_files", "pr_id": "p",
+                                  "changed_files": [f["file"] for f in findings],
+                                  "map": {"mapped_count": 0, "files": [], "remaining": 0}}, None)
+    assert result["files"] == ["budget.tf", "no-control.tf", "unreviewed.tf"]
 
 
 def _stale_fix(file, base_text, status="fix-proposed"):
@@ -792,6 +810,15 @@ def test_report_offers_draft_fixes_when_changed_files_have_mapped_findings():
 def test_report_does_not_offer_draft_fixes_without_mapped_findings():
     _, request, _ = _report([_finding("1", 2, status="raw")])
     assert "actions" not in request.call_args.args[3]
+
+
+@pytest.mark.parametrize("reason, offered", [("unreviewed", True), ("hygiene", False)])
+def test_report_offers_draft_fixes_for_a_raw_finding_the_run_would_draft(reason, offered):
+    _, request, _ = _report([{**_finding("1", 2, status="raw"), "unmapped_reason": reason}])
+    body = request.call_args.args[3]
+    assert ("actions" in body) is offered
+    if offered:
+        assert "except those on rules triaged as hygiene" in body["output"]["summary"]
 
 
 def test_report_offers_draft_fixes_for_a_stale_fix():

@@ -43,9 +43,9 @@ export function PrFindingsPage() {
     return <p className="alert alert--error">Missing PR ID.</p>
   }
 
-  // Raw findings have no control and nothing is drafted for them, so they
-  // are not in the review table or the status cards; UnmappedFindings shows
-  // them below, grouped by why.
+  // Raw findings have no control and no fix yet, so they are not in the
+  // review table or the status cards; UnmappedFindings shows them below,
+  // grouped by why. One that gets a fix (C11) leaves raw and joins the table.
   const reviewable = findings.filter((f) => !isUnmapped(f))
   const share = mappedShare(findings)
 

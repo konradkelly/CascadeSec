@@ -373,7 +373,8 @@ locals {
 
       # A Draft fixes run follows the push that mapped everything, so this
       # pass mapped nothing and $.map.files is empty. The files to remediate
-      # are the changed ones still holding a mapped finding; the gateway reads
+      # are the changed ones still holding a finding that awaits a fix
+      # (C11: mapped, or raw on a rule not triaged out); the gateway reads
       # them from the table and returns $.map with only `files` replaced.
       SelectFiles = {
         Type     = "Task"
@@ -400,8 +401,8 @@ locals {
       }
 
       # Was mapped_count == 0. The same test on the manual path -- a file is
-      # listed only once a finding on it is mapped -- and the right one after
-      # SelectFiles, which lists files without mapping anything.
+      # listed only once a finding on it awaits a fix -- and the right one
+      # after SelectFiles, which lists files without mapping anything.
       AnyFilesToRemediate = {
         Type = "Choice"
         Choices = [
