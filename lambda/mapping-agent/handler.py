@@ -20,6 +20,11 @@ the reason rule_mappings.json's `unmapped` section records for its rule
 in neither section -- nobody has looked at it yet, and that is the only one
 of the four that is work waiting. The tag is cleared when a finding maps.
 
+A raw finding is still drafted unless its reason is `hygiene` or
+`not-fixable` (docs/completion.md phase 2 step 5, C11): mapping is a label,
+not what decides whether a fix is worth drafting. The core's awaits_fix is
+that rule, and remediation-agent drafts by its copy of it.
+
 Event shape:
 { "pr_id": "manual-test-1" }
 -- or, continuing a pass that yielded (see `remaining` below) --
@@ -33,7 +38,8 @@ Returns {pr_id, mapped_count, skipped_count, error_count, files, remaining}.
 skipped is a decision, no candidate; error is a fault in one finding's
 mapping (a control the frameworks do not have, a write that failed), which
 is logged and does not stop the others. Both leave the finding "raw".
-"files" is the sorted set of files a finding was mapped on: the pipeline
+"files" is the sorted set of files holding a finding to draft -- one mapped
+in this pass, or one left raw for a reason C11 drafts anyway: the pipeline
 (terraform/step_functions.tf) fans remediation out one file per invocation,
 and this is its item list. A file is the unit, not a finding, because
 remediation-agent chains the fixes within a file -- see its module docstring.
@@ -63,6 +69,7 @@ import boto3
 # (portable-runtime-spec §8). Imported under the names this module used
 # when it held them.
 from cascadesec_core.mapping import DETECTION_ONLY_TARGET_TYPES
+from cascadesec_core.mapping import awaits_fix as _awaits_fix
 from cascadesec_core.mapping import candidates_for as _candidates_for
 from cascadesec_core.mapping import unmapped_reason as _unmapped_reason
 
@@ -138,7 +145,12 @@ def handler(event, context):
                     logger.exception("could not tag unmapped finding %s", finding.get("finding_id"))
                     error_count += 1
                     continue
+                finding["unmapped_reason"] = reason
             skipped_count += 1
+            # No control, but a fix all the same unless its rule was triaged
+            # out (C11). Listed so the pipeline remediates its file.
+            if _awaits_fix(finding) and finding.get("target_type") not in DETECTION_ONLY_TARGET_TYPES:
+                files.add(finding["file"])
             continue
 
         # Yield rather than be killed: a timeout mid-pass loses the return
@@ -287,7 +299,8 @@ def _write_mapping(finding, controls):
 
 def _write_unmapped_reason(finding, reason):
     """Tag a finding that stays raw. Only the reason and updated_at: status
-    is untouched, so remediation still never sees it."""
+    is untouched. Whether remediation drafts it is the reason's to say
+    (awaits_fix)."""
     table = dynamodb.Table(DYNAMODB_TABLE)
     table.update_item(
         Key={"pk": finding["pk"], "sk": finding["sk"]},

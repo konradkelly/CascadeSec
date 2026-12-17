@@ -108,9 +108,11 @@ REASON_DESCRIPTIONS = {
         "would cite a control for something it does not say. Loading a framework that covers them "
         "is what moves them.",
     "not-fixable":
-        "No edit to the file can clear these with the current scanners, so a fix would be drafted, "
-        "fail its self-check and be drafted again on every run.",
-    "hygiene": "Conventions and tidiness, such as names and descriptions, rather than exposure.",
+        "No edit to the file can clear these with the current scanners, so no fix is drafted: it "
+        "would fail its self-check and be drafted again on every run.",
+    "hygiene":
+        "Conventions and tidiness, such as names and descriptions, rather than exposure. No fix is "
+        "drafted for these.",
 }
 
 

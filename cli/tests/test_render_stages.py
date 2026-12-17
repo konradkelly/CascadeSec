@@ -80,3 +80,24 @@ def test_the_rated_wording_matches_the_dashboard():
     tsx = (pathlib.Path(__file__).parents[2] / "dashboard" / "src" / "components" / "SeverityBadge.tsx").read_text(encoding="utf-8")
     body = tsx.split("export const RATED_BY_CASCADESEC =")[1].split("\n\n")[0]
     assert "".join(re.findall(r'"([^"]*)"', body)) == render.RATED_BY_CASCADESEC
+
+
+def test_a_fix_with_no_control_says_why_it_cites_none():
+    """Drafted without a control (C11): the finding keeps the reason it was
+    left raw with, and show says it instead of "not yet mapped"."""
+    stream = io.StringIO()
+    render.show({
+        "pr_id": "gh-1-2",
+        "finding": {"finding_id": "f1", "source": "checkov", "rule_id": "CKV_AWS_999", "file": "s3.tf",
+                    "line_range": [1, 3], "severity": "HIGH", "status": "fix-proposed",
+                    "control_mappings": [], "unmapped_reason": "no-control",
+                    "proposed_fix": {"diff": "--- a\n+++ b\n+x\n", "rationale": "Fix.",
+                                     "self_check_passed": True, "cleared": True,
+                                     "self_check_new_findings": [], "scan_errors": []}},
+        "unmet_prerequisites": [],
+        "events": [],
+    }, render.Out(stream))
+    out = stream.getvalue()
+
+    assert "No control in the loaded frameworks" in out
+    assert "Not yet mapped" not in out

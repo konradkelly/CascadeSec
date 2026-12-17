@@ -26,4 +26,12 @@ describe('ControlMapping', () => {
     ).toBeInTheDocument()
     expect(document.querySelector('.control-item__rationale')).toBeNull()
   })
+
+  it('says why a finding with a fix and no control has none', () => {
+    // Drafted without a control (C11): the reason is still on the record.
+    render(<ControlMapping mappings={[]} unmappedReason="no-control" />)
+
+    expect(screen.getByText('No control mapped: No control in the loaded frameworks.')).toBeInTheDocument()
+    expect(screen.queryByText('Not yet mapped to a framework control.')).toBeNull()
+  })
 })

@@ -478,7 +478,9 @@ def test_mapping_agent_runs_the_cores_mapping_not_a_copy():
                           "UNREVIEWED", "DETECTION_ONLY_TARGET_TYPES"}
     imported = {(n.module, a.name) for n in tree.body if isinstance(n, ast.ImportFrom) for a in n.names}
     assert {("cascadesec_core.mapping", "candidates_for"), ("cascadesec_core.mapping", "unmapped_reason"),
-            ("cascadesec_core.mapping", "DETECTION_ONLY_TARGET_TYPES")} <= imported
+            ("cascadesec_core.mapping", "DETECTION_ONLY_TARGET_TYPES"),
+            ("cascadesec_core.mapping", "awaits_fix")} <= imported
+    assert "_awaits_fix" not in defined and "awaits_fix" not in defined
 
 
 def test_local_mode_and_mapping_agent_agree_on_constants():
@@ -491,6 +493,48 @@ def test_local_mode_and_mapping_agent_agree_on_constants():
     core = constants(CORE_MAPPING)
     assert core == constants("lambda/iac-scanner/local_main.py")
     assert set(core) == {"UNREVIEWED", "DETECTION_ONLY_TARGET_TYPES"}
+
+
+# ---------- C11: which findings get a fix (docs/completion.md phase 2 step 5) ----------
+#
+# The rule is the core's. mapping-agent imports it to list the files the
+# pipeline remediates; remediation-agent drafts by its copy, github-gateway
+# offers Draft fixes and selects files by its own, and none of those two
+# vendors the core yet. A drift between them lists a file whose run drafts
+# nothing, or offers a button whose run does nothing.
+
+AWAITS_FIX_COPIES = ("lambda/remediation-agent/handler.py", "lambda/github-gateway/handler.py")
+
+
+def test_every_copy_of_the_rule_is_the_cores():
+    core = _function_bodies("awaits_fix", CORE_MAPPING)[CORE_MAPPING]
+    assert _function_bodies("_awaits_fix", *AWAITS_FIX_COPIES) == {rel: core for rel in AWAITS_FIX_COPIES}
+
+
+def test_every_copy_excludes_the_same_triage_reasons():
+    def no_fix_reasons(rel):
+        tree = ast.parse((CORPUS.parent / rel).read_text(encoding="utf-8"))
+        return next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                    for tg in n.targets if isinstance(tg, ast.Name) and tg.id == "NO_FIX_REASONS")
+
+    assert {rel: no_fix_reasons(rel) for rel in (CORE_MAPPING, *AWAITS_FIX_COPIES)} == {
+        rel: {"hygiene", "not-fixable"} for rel in (CORE_MAPPING, *AWAITS_FIX_COPIES)}
+
+
+def test_the_excluded_reasons_are_ones_the_corpus_can_give():
+    """A reason no `unmapped` entry may carry would exclude nothing, silently."""
+    assert {"hygiene", "not-fixable"} <= UNMAPPED_REASONS
+
+
+REOPEN_COPIES = ("lambda/remediation-agent/handler.py", "lambda/review-api/handler.py")
+
+
+def test_every_reopen_goes_back_to_the_same_status():
+    """remediation-agent reopens a stale fix, review-api the dependents of an
+    edited or rejected one. Either sends a finding with no control back to
+    raw, where its unmapped_reason decides whether it is drafted again."""
+    core = _function_bodies("reopened_status", CORE_MAPPING)[CORE_MAPPING]
+    assert _function_bodies("_reopened_status", *REOPEN_COPIES) == {rel: core for rel in REOPEN_COPIES}
 
 
 @pytest.mark.parametrize("name", ["plan_commit", "approved_tip", "_commit_diff",

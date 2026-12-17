@@ -1,13 +1,16 @@
 import type { Finding, UnmappedReason } from '../types/finding'
 
-/** Findings the scanner reported that no control was mapped to.
+/** Findings the scanner reported that no control was mapped to, and that
+ *  have no fix yet.
  *
  *  They are not hidden (corpus/README.md: "the scanner reported something,
- *  we are not hiding it, and we are not pretending we can fix it"), but they
- *  are not review work either: remediation never touches a raw finding. So
- *  they are kept out of the main table and the status cards and shown here,
- *  grouped by why they are unmapped and then by rule -- one row per rule,
- *  because 100 findings of one rule are one decision, not 100.
+ *  we are not hiding it"). A fix is drafted for them as for any finding,
+ *  except on rules triaged `hygiene` or `not-fixable` (docs/completion.md
+ *  phase 2 step 5, C11); a drafted one leaves `raw` and joins the review
+ *  table. Until then there is nothing to review, so they are kept out of the
+ *  main table and the status cards and shown here, grouped by why they are
+ *  unmapped and then by rule -- one row per rule, because 100 findings of
+ *  one rule are one decision, not 100.
  *
  *  Only `unreviewed` is a backlog. The other reasons were decided in
  *  corpus/rule_mappings.json's `unmapped` section, and `not-examined` means
@@ -45,9 +48,11 @@ export const REASON_DESCRIPTIONS: Record<UnmappedGroupReason, string> = {
     'would cite a control for something it does not say. Loading a framework that covers them ' +
     'is what moves them.',
   'not-fixable':
-    'No edit to the file can clear these with the current scanners, so a fix would be drafted, ' +
-    'fail its self-check and be drafted again on every run.',
-  hygiene: 'Conventions and tidiness, such as names and descriptions, rather than exposure.',
+    'No edit to the file can clear these with the current scanners, so no fix is drafted: it ' +
+    'would fail its self-check and be drafted again on every run.',
+  hygiene:
+    'Conventions and tidiness, such as names and descriptions, rather than exposure. No fix is ' +
+    'drafted for these.',
 }
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }

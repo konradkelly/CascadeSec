@@ -135,7 +135,8 @@ def findings(result, out):
     if groups:
         raw_total = sum(g["finding_count"] for g in groups)
         out.heading(f"Reported by the scanner, no control mapped ({raw_total})")
-        out.wrap("Not hidden, and not review work: nothing is drafted for these. "
+        out.wrap("No fix to review yet. A fix is drafted for each, except on rules triaged as "
+                 "hygiene or not fixable in the file, and a drafted one moves to the groups above. "
                  "One row per rule; --file or --format json for every location.")
         for g in groups:
             label = review.REASON_LABELS.get(g["reason"], g["reason"])
@@ -201,7 +202,8 @@ def show(result, out):
                 out.wrap(f'"{m["citation_span"]}"', indent=4)
             if m.get("rationale"):
                 out.wrap(m["rationale"], indent=4)
-    elif review.is_unmapped(f):
+    elif review.is_unmapped(f) or f.get("unmapped_reason"):
+        # A finding with a fix and no control (C11) keeps its reason.
         reason = review.unmapped_reason(f)
         out.line("  " + review.REASON_LABELS.get(reason, reason))
         if reason in review.REASON_DESCRIPTIONS:

@@ -19,9 +19,11 @@ Stages, each printed as the execution reaches it:
              where hardcoded secrets live and variables resolve; the YAML is
              for context-agent -- the scanner ignores it)
   scan       iac-scanner, persist=true -> raw findings in DynamoDB
-  map        mapping-agent -> control citations, status "mapped"
+  map        mapping-agent -> control citations, status "mapped"; a finding
+             with no candidate stays "raw", tagged with why
   remediate  remediation-agent, once per file in parallel -> one model call
-             per mapped finding (two, plus a context-agent lookup, when the
+             per finding awaiting a fix (mapped, or raw on a rule not triaged
+             hygiene or not-fixable: docs/completion.md phase 2 step 5) (two, plus a context-agent lookup, when the
              draft asks the repository a question), plus a self-check scan
              per fix. This is the stage that costs money and minutes, so it
              asks first unless --yes or --no-remediate.
@@ -346,8 +348,8 @@ def run_stages(args, stages, pr_id, prefix):
         print_map(body)
 
     if "remediate" in stages:
-        what = (f"{body['mapped_count']} mapped finding(s)" if "map" in stages
-                else "every mapped finding on this PR")
+        what = (f"the findings awaiting a fix on {len(body['files'])} file(s)" if "map" in stages
+                else "every finding awaiting a fix on this PR")
         if not args.yes and not confirm(
             f"           remediate {what}? One model call and one self-check scan each."
         ):

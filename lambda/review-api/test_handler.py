@@ -73,6 +73,7 @@ FINDING = {
     # DynamoDB hands numbers back as Decimal -- the encoder must cope.
     "line_range": [decimal.Decimal(1), decimal.Decimal(3)],
     "status": "fix-proposed",
+    "control_mappings": [{"framework": "CIS-AWS-1.4", "control_id": "2.1.1"}],
     "proposed_fix": {
         "diff": "--- a/main.tf\n+++ b/main.tf\n@@ -1,1 +1,1 @@\n-old\n+new\n",
         "rationale": "adds encryption",
@@ -961,6 +962,24 @@ def test_changing_a_fix_returns_the_findings_it_superseded_to_mapped(mock_table,
     assert len(system_events) == 1
     assert system_events[0]["pk"] == "PR#manual-1#FINDING#shadowed1"
     assert "abc123" in system_events[0]["notes"]
+
+
+def test_a_finding_with_no_control_is_reopened_to_raw(mock_table):
+    """Drafted without a control (C11), so it goes back to raw, not to
+    mapped, which would say it had one. It keeps its unmapped_reason, and
+    that is what decides whether the next run drafts it again."""
+    no_control = {**DEPENDENT, "control_mappings": [], "unmapped_reason": "unreviewed"}
+    shadowed = {**SUPERSEDED, "control_mappings": [], "unmapped_reason": "no-control"}
+    mock_table.get_item.return_value = {"Item": FINDING}
+    mock_table.query.return_value = {"Items": [FINDING, no_control, shadowed]}
+
+    response = handler.handler(_review("rejected"), None)
+
+    assert set(_body(response)["reopened_dependents"]) == {"dependent1", "shadowed1"}
+    for finding_id in ("dependent1", "shadowed1"):
+        update = _updates_for(mock_table, finding_id)[0].kwargs
+        assert update["ExpressionAttributeValues"][":status"] == "raw"
+        assert "unmapped_reason" not in update["UpdateExpression"]
 
 
 def test_reopening_a_chain_dependent_also_reopens_what_it_superseded(mock_table):

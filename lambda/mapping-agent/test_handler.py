@@ -226,9 +226,8 @@ def test_a_candidate_without_an_excerpt_fails_its_finding_and_writes_nothing(moc
 @patch.object(handler, "dynamodb")
 def test_a_rule_with_no_mapping_stays_raw(mock_dynamodb, mock_s3):
     """Coverage is grown by extending rule_mappings.json. The finding keeps
-    status raw, so remediation -- which only touches `mapped` -- never sees
-    it. That is also the filter holding back Kubernetes volume today
-    (docs/multi-iac-spec.md §5), by absence rather than by design."""
+    status raw, tagged with why; whether it is drafted is the tag's to say
+    (C11, the tests under "which raw findings are drafted")."""
     result, table = _run(mock_dynamodb, mock_s3, [_finding(rule_id="CKV_AWS_999")], MAPPINGS)
 
     assert (result["mapped_count"], result["skipped_count"]) == (0, 1)
@@ -309,7 +308,8 @@ def test_the_lookup_key_is_source_and_rule_id_together(mock_dynamodb, mock_s3):
 def test_files_lists_each_mapped_file_once_for_the_map_state(mock_dynamodb, mock_s3):
     """terraform/step_functions.tf fans remediation out over this list, one
     iteration per file. A file appears once however many of its findings
-    mapped, and a file whose findings all skipped does not appear."""
+    mapped, and a file whose findings all skipped as hygiene does not
+    appear."""
     result, _ = _run(
         mock_dynamodb, mock_s3,
         [
@@ -319,10 +319,76 @@ def test_files_lists_each_mapped_file_once_for_the_map_state(mock_dynamodb, mock
             _finding("f4", file="unmapped.tf", rule_id="CKV_AWS_999"),
         ],
         MAPPINGS,
+        unmapped={"checkov:CKV_AWS_999": {"reason": "hygiene"}},
     )
 
     assert result["files"] == ["a.tf", "b.tf"]
     assert (result["mapped_count"], result["skipped_count"]) == (3, 1)
+
+
+# ---------- which raw findings are drafted (C11) ----------
+#
+# docs/completion.md phase 2 step 5: a fix is drafted for every finding
+# except those on rules triaged hygiene or not-fixable, control or not.
+# `files` is what the pipeline remediates, so a file holding only such a
+# raw finding has to be in it.
+
+@pytest.mark.parametrize("reason, listed", [
+    (None, True),            # in neither section: unreviewed
+    ("no-control", True),
+    ("hygiene", False),
+    ("not-fixable", False),
+])
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_raw_finding_s_file_is_listed_unless_its_rule_is_triaged_out(mock_dynamodb, mock_s3,
+                                                                        reason, listed):
+    unmapped = {"checkov:CKV_AWS_999": {"reason": reason}} if reason else None
+    result, _ = _run(mock_dynamodb, mock_s3, [_finding("f1", file="raw.tf", rule_id="CKV_AWS_999")],
+                     MAPPINGS, unmapped=unmapped)
+
+    assert result["files"] == (["raw.tf"] if listed else [])
+    assert (result["mapped_count"], result["skipped_count"]) == (0, 1)
+
+
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_raw_finding_tagged_on_an_earlier_run_is_still_listed(mock_dynamodb, mock_s3):
+    """A yielded pass, or a later push, finds the reason already written and
+    writes nothing. Its file is listed all the same: the finding still has
+    no fix."""
+    finding = {**_finding("f1", file="raw.tf", rule_id="CKV_AWS_999"), "unmapped_reason": "unreviewed"}
+    result, table = _run(mock_dynamodb, mock_s3, [finding], MAPPINGS)
+
+    table.update_item.assert_not_called()
+    assert result["files"] == ["raw.tf"]
+
+
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_raw_finding_whose_tag_failed_is_not_listed(mock_dynamodb, mock_s3):
+    """remediation-agent reads the reason from the table, and the write did
+    not land, so it would find an untagged finding and leave it. Listing the
+    file would remediate nothing; the next run tags it and lists it."""
+    table = MagicMock()
+    table.update_item.side_effect = RuntimeError("throttled")
+    result, _ = _run(mock_dynamodb, mock_s3, [_finding("f1", file="raw.tf", rule_id="CKV_AWS_999")],
+                     MAPPINGS, table=table)
+
+    assert result["files"] == []
+    assert result["error_count"] == 1
+
+
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_raw_cdk_finding_is_not_listed(mock_dynamodb, mock_s3):
+    """Detection only, like a mapped one: its template is not a file anyone
+    wrote, and the pipeline remediates a CDK app through its source."""
+    finding = {**_finding("f1", file="infra/cdk.out/Stack.template.json", rule_id="CKV_AWS_999"),
+               "target_type": "cdk"}
+    result, _ = _run(mock_dynamodb, mock_s3, [finding], MAPPINGS)
+
+    assert result["files"] == []
 
 
 # ---------- one finding's fault is not the run's ----------

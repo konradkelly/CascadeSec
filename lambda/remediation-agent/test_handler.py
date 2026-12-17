@@ -402,7 +402,7 @@ def test_a_suppressing_fix_is_rejected_before_it_is_ever_scanned(
 
     mock_table = MagicMock()
     mock_table.query.side_effect = [
-        {"Items": [finding]},           # _query_mapped_findings
+        {"Items": [finding]},           # _query_open_findings
         {"Items": before["findings"]},  # _chain_root's findings-on-file query
     ]
     mock_dynamodb.Table.return_value = mock_table
@@ -1384,7 +1384,7 @@ def test_handler_marks_fix_proposed_on_clean_self_check(mock_dynamodb, mock_s3, 
 
     mock_table = MagicMock()
     mock_table.query.side_effect = [
-        {"Items": [finding]},          # _query_mapped_findings
+        {"Items": [finding]},          # _query_open_findings
         {"Items": before["findings"]}, # _query_baseline_pairs
     ]
     mock_dynamodb.Table.return_value = mock_table
@@ -1505,7 +1505,7 @@ def test_handler_isolates_a_failing_finding_and_keeps_going(
 
     mock_table = MagicMock()
     mock_table.query.side_effect = [
-        {"Items": pair},               # _query_mapped_findings
+        {"Items": pair},               # _query_open_findings
         {"Items": before["findings"]}, # _chain_root's findings-on-file query
     ]
     mock_dynamodb.Table.return_value = mock_table
@@ -1564,6 +1564,9 @@ def _mapped(rule_id, line_start, finding_id, file="main.tf", source="trivy"):
         "pk": "PR#chain-1", "sk": f"FINDING#{finding_id}", "finding_id": finding_id,
         "file": file, "source": source, "rule_id": rule_id,
         "line_range": [line_start, line_start], "severity": "HIGH", "status": "mapped",
+        # A mapped finding always carries its controls; a stale fix's
+        # finding goes back to mapped because of them (_reopened_status).
+        "control_mappings": [{"framework": "CIS-AWS-1.4", "control_id": "2.1.1"}],
     }
 
 
@@ -2001,12 +2004,110 @@ def test_not_drafted_findings_are_queried_back_up_with_mapped_ones(mock_dynamodb
     mock_table.query.return_value = {"Items": []}
     mock_dynamodb.Table.return_value = mock_table
 
-    handler._query_mapped_findings("chain-1")
+    handler._query_open_findings("chain-1")
 
     kwargs = mock_table.query.call_args.kwargs
-    assert "IN (:status, :not_drafted)" in kwargs["FilterExpression"]
-    assert kwargs["ExpressionAttributeValues"][":status"] == "mapped"
+    assert "IN (:mapped, :not_drafted, :raw)" in kwargs["FilterExpression"]
+    assert kwargs["ExpressionAttributeValues"][":mapped"] == "mapped"
     assert kwargs["ExpressionAttributeValues"][":not_drafted"] == "not-drafted"
+
+
+# ---------- which findings are drafted (C11) ----------
+#
+# docs/completion.md phase 2 step 5: every finding gets a fix except those
+# on rules triaged hygiene or not-fixable, control or not.
+
+def _raw(finding_id, reason, rule_id="CKV_AWS_999"):
+    record = {**_mapped(rule_id, 1, finding_id), "status": "raw", "control_mappings": []}
+    if reason:
+        record["unmapped_reason"] = reason
+    return record
+
+
+@pytest.mark.parametrize("finding, awaits", [
+    (_mapped("CKV_AWS_18", 1, "m"), True),
+    ({**_mapped("CKV_AWS_18", 1, "n"), "status": "not-drafted"}, True),
+    (_raw("u", "unreviewed"), True),
+    (_raw("c", "no-control"), True),
+    (_raw("h", "hygiene"), False),
+    (_raw("x", "not-fixable"), False),
+    (_raw("e", None), False),      # never examined: outside the PR's files, or mapping failed
+    ({**_mapped("CKV_AWS_18", 1, "p"), "status": "fix-proposed"}, False),
+    ({**_mapped("CKV_AWS_18", 1, "s"), "status": "superseded"}, False),
+], ids=["mapped", "not-drafted", "unreviewed", "no-control", "hygiene", "not-fixable",
+        "unexamined", "has-a-fix", "superseded"])
+def test_what_awaits_a_fix(finding, awaits):
+    assert handler._awaits_fix(finding) is awaits
+
+
+@patch.object(handler, "dynamodb")
+def test_the_query_returns_raw_findings_only_where_the_rule_allows(mock_dynamodb):
+    """The filter reads every status that could qualify; the rule is
+    applied in code, so it is stated once."""
+    mock_table = MagicMock()
+    mock_table.query.return_value = {"Items": [
+        _mapped("CKV_AWS_18", 1, "m"), _raw("u", "unreviewed"), _raw("h", "hygiene"), _raw("e", None)]}
+    mock_dynamodb.Table.return_value = mock_table
+
+    found = handler._query_open_findings("chain-1")
+
+    assert [f["finding_id"] for f in found] == ["m", "u"]
+    assert mock_table.query.call_args.kwargs["ExpressionAttributeValues"][":raw"] == "raw"
+
+
+@patch.object(handler, "_get_anthropic_client")
+@patch.object(handler, "lambda_client")
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_raw_finding_is_drafted_like_a_mapped_one(
+    mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client
+):
+    """No control, so no "mapped control" line; the scanner's own title and
+    description say what to fix."""
+    finding = {**_raw("u", "unreviewed", rule_id="CKV_AWS_7"), "title": "Ensure rotation"}
+    mock_table = MagicMock()
+    mock_table.query.side_effect = [{"Items": [finding]}, {"Items": [finding]}]
+    mock_dynamodb.Table.return_value = mock_table
+    mock_s3.get_object.return_value = _snapshot(KEY_AT_A)
+    mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response({
+        "corrected_file_content": ROTATED_AT_B, "rationale": "Rotate.", "assumptions": [],
+    })
+    mock_lambda_client.invoke.return_value = _scan_reply({"findings": []})
+
+    result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
+
+    prompt = _prompt_of(mock_get_client, 0)
+    assert "title: Ensure rotation" in prompt and "mapped control:" not in prompt
+    assert result["fix_proposed_count"] == 1
+
+
+@pytest.mark.parametrize("reason, redrafted", [("unreviewed", True), ("hygiene", False)])
+@patch.object(handler, "_get_anthropic_client")
+@patch.object(handler, "lambda_client")
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_stale_fix_with_no_control_goes_back_to_raw(
+    mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client, reason, redrafted
+):
+    """Not to mapped: it never had a control, and mapped would say it did.
+    Raw keeps its reason, so it is redrafted only if its rule still allows
+    it -- a rule triaged hygiene since the first draft leaves it raw."""
+    stale = {**_kms_fix(), "control_mappings": [], "unmapped_reason": reason}
+    mock_table = MagicMock()
+    mock_table.query.side_effect = [{"Items": []}, {"Items": [stale]}]
+    mock_dynamodb.Table.return_value = mock_table
+    mock_s3.get_object.return_value = _snapshot(KEY_AT_A + ALIAS)
+    mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response({
+        "corrected_file_content": ROTATED_AT_B, "rationale": "Rotate.", "assumptions": [],
+    })
+    mock_lambda_client.invoke.return_value = _scan_reply({"findings": []})
+
+    result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
+
+    reopen = mock_table.update_item.call_args_list[0].kwargs
+    assert reopen["ExpressionAttributeValues"][":reopened"] == "raw"
+    assert mock_get_client.return_value.messages.create.called is redrafted
+    assert result["fix_proposed_count"] == (1 if redrafted else 0)
 
 
 # ---------- chain root: where a file's chain starts ----------
@@ -2715,10 +2816,12 @@ def test_the_prompt_carries_the_rule_s_title_description_resource_and_control():
 
 
 def test_a_record_without_those_fields_gets_the_prompt_it_always_had():
-    """Findings written before the scanner carried them, and a checkov
-    finding's empty description: no line is emitted for an absent or empty
-    field, rather than "title: " with nothing after it."""
-    finding = {**_mapped("CKV_AWS_18", 1, "f1"), "title": "", "description": "", "resource": ""}
+    """Findings written before the scanner carried them, a checkov
+    finding's empty description, and a raw finding drafted with no control
+    (C11): no line is emitted for an absent or empty field, rather than
+    "title: " with nothing after it."""
+    finding = {**_mapped("CKV_AWS_18", 1, "f1"), "title": "", "description": "", "resource": "",
+               "control_mappings": []}
     with patch.object(handler, "_get_anthropic_client") as mock_get_client:
         mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
             {"corrected_file_content": "x", "rationale": "r", "assumptions": []}
@@ -2953,7 +3056,7 @@ def test_a_fix_drafted_before_the_file_changed_is_redrafted_on_it(
     result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
 
     reopen = mock_table.update_item.call_args_list[0].kwargs
-    assert reopen["ExpressionAttributeValues"][":mapped"] == "mapped"
+    assert reopen["ExpressionAttributeValues"][":reopened"] == "mapped"
     # Conditional on what was read: a decision made meanwhile is not undone.
     assert reopen["ConditionExpression"] == "#status = :was"
     assert reopen["ExpressionAttributeValues"][":was"] == status
@@ -3036,7 +3139,7 @@ def test_a_continuation_does_not_reopen_the_chain_it_resumes(
 
     handler.handler({"pr_id": "chain-1", "file": "main.tf", "resume_from": "kms"}, None)
 
-    assert all(":mapped" not in c.kwargs["ExpressionAttributeValues"]
+    assert all(":reopened" not in c.kwargs["ExpressionAttributeValues"]
                for c in mock_table.update_item.call_args_list)
     mock_table.put_item.assert_not_called()
 

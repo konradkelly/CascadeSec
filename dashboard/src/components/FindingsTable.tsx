@@ -21,8 +21,8 @@ function severityRank(finding: Finding): number {
   return SEVERITY_RANK[finding.severity?.toLowerCase() ?? ''] ?? 5
 }
 
-// No 'raw': the page hands this table mapped findings only, and shows the
-// raw ones in UnmappedFindings.
+// No 'raw': the page shows raw findings in UnmappedFindings. A finding
+// drafted with no control (C11) is here once it has a fix, under its status.
 const ALL_STATUSES: FindingStatus[] = [
   'mapped',
   'fix-proposed',
