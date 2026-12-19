@@ -569,6 +569,10 @@ def scan_directory(work_dir, pr_id, downloaded, unreadable_templates, classifica
     # Last, because the origins rewrite `resource` (a CDK finding's becomes
     # its construct path), and the fingerprint is anchored on it.
     _add_fingerprints(findings, work_dir)
+    # After the fingerprints, deliberately: naming these resources first
+    # would change the fingerprint of every one of them, and reset the
+    # baseline files and SARIF alerts that track them by it.
+    _name_cfn_resources(findings, work_dir)
 
     kics_unparsed = _kics_unparsed_count(kics_report)
     if kics_unparsed:
@@ -1275,6 +1279,78 @@ def _yaml_module():
             "did not run"
         ) from exc
     return yaml
+
+
+def _is_position(finding):
+    """Whether this finding's `resource` is "<file>:5-8": where Trivy found a
+    resource it did not name. Must stay identical to remediation-agent's copy
+    (corpus/test_corpus.py)."""
+    resource = finding.get("resource") or ""
+    prefix = f"{finding.get('file')}:"
+    return resource.startswith(prefix) and bool(re.fullmatch(r"\d+(-\d+)?", resource[len(prefix):]))
+
+
+def _name_cfn_resources(findings, work_dir):
+    """Give each CloudFormation finding whose `resource` is a position the
+    logical id of the resource at those lines, in place.
+
+    Trivy names some CloudFormation resources ("AdminGroup") and gives the
+    lines of others ("template.yaml:5-8"), by check. A position is not a
+    name: it moves when a line is inserted above it. remediation-agent asks
+    whether a rule still fires on the same resource, and on 2026-12-19 a fix
+    that added a resource above a bucket made two rules that still fired on
+    the bucket look cleared. _carry_moved_ids pairs a moved finding by
+    resource too, so a reviewer's decision was lost on such a move.
+
+    A position that matches no resource, or a template that cannot be read,
+    is left as it is, and remediation-agent does not treat it as a name."""
+    spans = {}
+    for finding in findings:
+        if finding.get("target_type") != "cloudformation" or not _is_position(finding):
+            continue
+        path = finding["file"]
+        if path not in spans:
+            spans[path] = _cfn_resource_lines(os.path.join(work_dir, path))
+        try:
+            first = int((finding.get("line_range") or [None])[0])
+        except (TypeError, ValueError):
+            continue
+        name = next((logical_id for logical_id, start, end in spans[path] if start <= first <= end), None)
+        if name:
+            finding["resource"] = name
+
+
+def _cfn_resource_lines(path):
+    """[(logical id, first line, last line)] for a template's resources, from
+    1, or [] when it cannot be read that way. YAML's own parser for both
+    syntaxes, since JSON is YAML but for tabs, which JSON allows between
+    tokens and nowhere else, so a space in their place moves nothing."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return []
+    if text.lstrip().startswith("{"):
+        text = text.replace("\t", " ")
+    yaml_mod = _yaml_module()
+    try:
+        # The newline ends the last line, so that a block ending there ends
+        # on the line after it, as every other block does.
+        root = yaml_mod.compose(text + "\n", Loader=yaml_mod.SafeLoader)
+    except yaml_mod.YAMLError:
+        return []
+    if not isinstance(root, yaml_mod.MappingNode):
+        return []
+    resources = next((value for key, value in root.value if key.value == "Resources"), None)
+    if not isinstance(resources, yaml_mod.MappingNode):
+        return []
+    lines = []
+    for key, value in resources.value:
+        # Marks count from 0. A block's end mark is the next token's line, so
+        # counted from 1 it is the line before; a flow node's is its brace's.
+        flow = getattr(value, "flow_style", False)
+        lines.append((key.value, key.start_mark.line + 1, value.end_mark.line + (1 if flow else 0)))
+    return lines
 
 
 def _cfn_aware_loader(yaml_mod):

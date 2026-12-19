@@ -41,14 +41,15 @@ Reference text `mapping-agent` cites when it maps a raw finding to a control
   ```
 
   `no-control` (no loaded framework has a control it violates), `hygiene`
-  (conventions, not exposure) or `not-fixable` (no edit to the file can clear
-  it with the current scanners). `mapping-agent` copies the reason onto the
+  (conventions, not exposure) or `not-fixable` (no edit to the file is the
+  right fix: either none clears it with the current scanners, or what it asks
+  for belongs to the whole account, as KICS's IAM Access Analyzer rule does). `mapping-agent` copies the reason onto the
   finding as `unmapped_reason`, and a rule in neither section gets
   `unreviewed` -- the only one of the four that is a backlog. The dashboard
   groups raw findings by it. Added 2026-10-11; see below. The reason also
   decides whether a raw finding gets a fix: every one does except on rules
   triaged `hygiene` or `not-fixable` (docs/completion.md phase 2 step 5,
-  C11). So a rule no edit to the file can clear must be triaged
+  C11). So a rule no edit to the file should fix must be triaged
   `not-fixable`; leaving it out of both sections gets it drafted.
 - `checkov_severity.json` — a severity for each checkov rule seen to
   fire (225 of the scanner's 1,243 checkov checks; the rest are

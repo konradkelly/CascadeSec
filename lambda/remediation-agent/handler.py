@@ -398,9 +398,13 @@ def handler(event, context):
             # firing elsewhere in the file. Only asked when the baseline
             # names resources at all: a rescan from a scanner without the
             # field would leave the set empty, and "not in an empty set"
-            # would supersede everything behind the first fix.
+            # would supersede everything behind the first fix. Nor when the
+            # finding's resource is a position, which any fix above it
+            # moves: the rule would look gone from a resource it still
+            # fires on (_is_position).
             triple = target + (finding.get("resource"),)
-            if superseded_by is None and finding.get("resource") and baseline_triples:
+            if (superseded_by is None and finding.get("resource") and not _is_position(finding)
+                    and baseline_triples):
                 if triple not in resolved_by and applies_after and triple not in baseline_triples:
                     resolved_by[triple] = applies_after[-1]["finding_id"]
                 superseded_by = resolved_by.get(triple)
@@ -1773,12 +1777,25 @@ def _count_resource_triples(findings):
     one security group), and fixing one of them is progress on it.
 
     A finding without a resource (a secret, or a record from before the
-    scanner carried the field) is not counted, and the count by rule still
-    covers it, in the supersede and in the self-check.
+    scanner carried the field) is not counted, and neither is one whose
+    resource is a position (_is_position). The count by rule still covers
+    both, in the supersede and in the self-check.
     """
+    named = [f for f in findings if not _is_position(f)]
     return collections.Counter({
-        triple: n for triple, n in _count_triples(findings).items() if triple[2]
+        triple: n for triple, n in _count_triples(named).items() if triple[2]
     })
+
+
+def _is_position(finding):
+    """Whether this finding's `resource` is "<file>:5-8": where Trivy found a
+    resource it did not name. The scanner replaces these with the logical id
+    (_name_cfn_resources), but records written before it did, and a template
+    it could not read, still carry them. Must stay identical to iac-scanner's
+    copy (corpus/test_corpus.py)."""
+    resource = finding.get("resource") or ""
+    prefix = f"{finding.get('file')}:"
+    return resource.startswith(prefix) and bool(re.fullmatch(r"\d+(-\d+)?", resource[len(prefix):]))
 
 
 def _evaluate_self_check(finding, rescan_findings, baseline_counts, baseline_triples=None):

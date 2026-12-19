@@ -123,3 +123,89 @@ def test_the_module_imports_with_no_aws_configuration():
     result = subprocess.run([sys.executable, "-c", "import handler"], cwd=Path(handler.__file__).parent,
                             env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+# ---------- CloudFormation resources Trivy gives by position ----------
+#
+# c11-smoke-1, 2026-12-19: Trivy called a bucket "template.yaml:5-8". A fix
+# added a resource above it, and two rules still firing on the bucket looked
+# cleared, because "template.yaml:11-14" is a different string.
+
+BUCKETS_YAML = """AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  # the first one
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${AWS::StackName}-data'
+
+  LogBucket:
+    Type: AWS::S3::Bucket
+Outputs:
+  Name:
+    Value: !Ref DataBucket
+"""
+BUCKETS_JSON = """{
+\t"AWSTemplateFormatVersion": "2010-09-09",
+\t"Resources": {
+\t\t"DataBucket": {
+\t\t\t"Type": "AWS::S3::Bucket"
+\t\t},
+\t\t"LogBucket": { "Type": "AWS::S3::Bucket" }
+\t}
+}"""
+
+
+def _cfn(resource, lines, file="template.yaml", target_type="cloudformation", rule_id="AWS-0089"):
+    return {"source": "trivy", "rule_id": rule_id, "file": file, "target_type": target_type,
+            "line_range": list(lines), "resource": resource}
+
+
+@pytest.mark.parametrize("file, text, lines, name", [
+    ("template.yaml", BUCKETS_YAML, (4, 7), "DataBucket"),
+    ("template.yaml", BUCKETS_YAML, (9, 10), "LogBucket"),
+    ("template.yaml", BUCKETS_YAML.split("Outputs")[0].rstrip(), (10, 10), "LogBucket"),  # ends with the file
+    ("template.json", BUCKETS_JSON, (4, 6), "DataBucket"),      # tabs, which YAML refuses and JSON allows
+    ("template.json", BUCKETS_JSON, (7, 7), "LogBucket"),
+])
+def test_a_position_becomes_the_logical_id_at_its_lines(tmp_path, file, text, lines, name):
+    (tmp_path / file).write_text(text)
+    finding = _cfn(f"{file}:{lines[0]}-{lines[1]}", lines, file=file)
+
+    handler._name_cfn_resources([finding], str(tmp_path))
+
+    assert finding["resource"] == name
+
+
+@pytest.mark.parametrize("finding", [
+    _cfn("AdminGroup", (4, 7)),                                     # Trivy named it
+    _cfn("", (4, 7)),
+    _cfn("template.yaml:12-13", (12, 13)),                          # outside Resources
+    _cfn("main.tf:4-7", (4, 7), file="main.tf", target_type="terraform"),
+    _cfn("broken.yaml:4-7", (4, 7), file="broken.yaml"),
+    _cfn("gone.yaml:4-7", (4, 7), file="gone.yaml"),
+], ids=["named", "none", "no-resource-there", "terraform", "unparseable", "missing"])
+def test_anything_else_keeps_the_resource_it_had(tmp_path, finding):
+    (tmp_path / "template.yaml").write_text(BUCKETS_YAML)
+    (tmp_path / "broken.yaml").write_text("Resources: [")
+    before = dict(finding)
+
+    handler._name_cfn_resources([finding], str(tmp_path))
+
+    assert finding == before
+
+
+def test_naming_the_resource_does_not_change_the_fingerprint(tmp_path):
+    """Baseline files and SARIF alerts track a finding by its fingerprint. One
+    made before resources were named must still match."""
+    (tmp_path / "template.yaml").write_text(BUCKETS_YAML)
+    trivy = [{"Target": "template.yaml", "Type": "cloudformation", "Class": "config", "ID": "AWS-0089",
+              "Severity": "LOW", "CauseMetadata": {"Resource": "template.yaml:4-7", "StartLine": 4, "EndLine": 7}}]
+    with patch.object(handler, "_run_trivy", return_value=(trivy, [])), \
+            patch.object(handler, "_run_checkov", return_value={}), \
+            patch.object(handler, "_run_kics", return_value={}):
+        [finding], _ = handler.scan_directory(str(tmp_path), "pr-1", [str(tmp_path / "template.yaml")], [], {})
+
+    assert finding["resource"] == "DataBucket"
+    assert finding["fingerprint"] == handler._fingerprint(
+        {**finding, "resource": "template.yaml:4-7"}, "  DataBucket:")

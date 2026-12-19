@@ -23,9 +23,9 @@ Stages, each printed as the execution reaches it:
              with no candidate stays "raw", tagged with why
   remediate  remediation-agent, once per file in parallel -> one model call
              per finding awaiting a fix (mapped, or raw on a rule not triaged
-             hygiene or not-fixable: docs/completion.md phase 2 step 5) (two, plus a context-agent lookup, when the
-             draft asks the repository a question), plus a self-check scan
-             per fix. This is the stage that costs money and minutes, so it
+             hygiene or not-fixable: docs/completion.md phase 2 step 5), two
+             plus a context-agent lookup when the draft asks the repository
+             a question, and a self-check scan per fix. This is the stage that costs money and minutes, so it
              asks first unless --yes or --no-remediate.
 
 --stages bypasses the state machine and invokes the Lambdas directly, one
