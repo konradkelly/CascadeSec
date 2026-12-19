@@ -18,8 +18,9 @@ UNREVIEWED = "unreviewed"
 
 # Triage reasons whose findings get no fix (docs/completion.md phase 2 step
 # 5, C11): `hygiene` is conventions rather than exposure, and `not-fixable`
-# means no edit to the file clears the rule, so a draft would fail its
-# self-check on every run. Every other finding is drafted, a control or not:
+# means no edit to the file is the right fix: either none clears the rule, so
+# a draft would fail its self-check on every run, or what it asks for belongs
+# to the whole account and not to each file. Every other finding is drafted, a control or not:
 # mapping is a label, and whether a fix is worth drafting is remediation's
 # own question.
 NO_FIX_REASONS = {"hygiene", "not-fixable"}

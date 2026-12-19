@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,784, counted by collection on 2026-12-17 | 1,658 Python (Lambdas 956, CLI 247, corpus 319, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 114, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,799, counted by collection on 2026-12-19 | 1,673 Python (Lambdas 970, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 114, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -522,7 +522,7 @@ claim that the deployed system contradicts.
      (C11). Remediation drafts by a rule of its own instead of by status
      `mapped`. Decided 2026-12-13: every finding except those on rules
      triaged `hygiene` (conventions, not exposure) or `not-fixable` (no
-     edit to the file clears it). Triage is per rule, set by a person in
+     edit to the file is the right fix). Triage is per rule, set by a person in
      `rule_mappings.json`'s `unmapped` section; a draft that fails does
      not change it. In step 2's run over every case, 161 of 512 findings
      stayed raw, and none of them was drafted. 92 were on rules nobody has
@@ -554,7 +554,7 @@ claim that the deployed system contradicts.
    has no model, layer, API key or `mapping_agent_model` any more; the
    dashboard and CLI show each control's title; `run_mapping_eval.py`
    scores a finding right only when every control it carries is
-   expected. C11's eligibility rule, built 2026-12-17 (`#105`): the
+   expected. C11's eligibility rule (`#105`), deployed 2026-12-19: the
    rule is `awaits_fix` in `core/cascadesec_core/mapping.py` -- mapped,
    not-drafted, or raw with a triage reason other than `hygiene` and
    `not-fixable` (raw with none was never examined). mapping-agent lists
@@ -565,6 +565,19 @@ claim that the deployed system contradicts.
    raw if it never had any, keeping its reason. The dashboard and CLI say
    why a fix cites no control. The grouped view by rule follows as its own
    PR.
+
+   **Live check of C11, 2026-12-19** (`c11-smoke-1`, `cfn-s3-unencrypted`,
+   $0.09): all 13 findings with no control were handled, 4 by a fix of
+   their own and 9 by another's. It also showed two findings superseded
+   that still fired. Trivy gives most CloudFormation resources by position
+   (`template.yaml:5-8`; 2,118 of 2,746 stored Trivy findings on
+   CloudFormation), and a fix that adds a resource above one moves it, so
+   the rule looked gone. Older than C11, which makes it likelier. Fixed in
+   `#106`: the scanner gives the logical id at those lines, after computing
+   fingerprints so that none changes, and remediation-agent ignores any
+   position left. `#106` also triages KICS's IAM Access Analyzer rule
+   `not-fixable`: one analyzer covers an account, and the run added one to
+   the template.
 
    **Subset run after `#100`, 2026-12-14**, with `drift.py` reporting no
    drift, for $1.99: 7, 7 and 8 passed against step 4's 8, 9 and 8, and

@@ -2130,6 +2130,10 @@
       "reason": "no-control",
       "note": "SSH keys rather than passwords on a VM. CIS Azure 3.0 section 8 has no such control, and NIST IA-5(1)/(2) govern each method without preferring one."
     },
+    "kics:8d29754a-2a18-460d-a1ba-9509f8d359da": {
+      "reason": "not-fixable",
+      "note": "IAM Access Analyzer. One analyzer covers an account and region, and KICS asks every CloudFormation template for its own. Adding one clears the rule, but belongs in one account-level stack, not in each template that lacks it."
+    },
     "trivy:AWS-0066": {
       "reason": "no-control",
       "note": "Tracing, monitoring granularity, performance and delivery settings. Useful, and not audit records (AU-12) or a security control."

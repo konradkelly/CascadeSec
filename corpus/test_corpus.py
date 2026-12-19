@@ -526,6 +526,15 @@ def test_the_excluded_reasons_are_ones_the_corpus_can_give():
     assert {"hygiene", "not-fixable"} <= UNMAPPED_REASONS
 
 
+def test_the_scanner_and_the_agent_agree_on_what_is_only_a_position():
+    """iac-scanner replaces a position with the resource's logical id;
+    remediation-agent ignores any that are left. One the agent took for a
+    name would be "cleared" by a line inserted above it."""
+    bodies = _function_bodies("_is_position", "lambda/iac-scanner/handler.py",
+                              "lambda/remediation-agent/handler.py")
+    assert len(set(bodies.values())) == 1, bodies
+
+
 REOPEN_COPIES = ("lambda/remediation-agent/handler.py", "lambda/review-api/handler.py")
 
 

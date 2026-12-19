@@ -2897,6 +2897,43 @@ def test_a_rule_a_chained_fix_settled_on_this_resource_is_superseded_while_it_st
     assert "fix a" in _prompt_of(mock_get_client, 1)
 
 
+@pytest.mark.parametrize("rescanned_as", ["main.tf:11-14", "DataBucket"])
+@patch.object(handler, "_get_anthropic_client")
+@patch.object(handler, "lambda_client")
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_resource_given_by_position_is_not_settled_by_moving(
+    mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client, rescanned_as
+):
+    """c11-smoke-1, 2026-12-19: a fix inserted a resource above the bucket,
+    and AWS-0089, still firing on it, was superseded because "main.tf:5-8"
+    was no longer among the rescan's resources. The same would happen to a
+    finding stored with a position once the scanner names the bucket."""
+    analyzer = _on(_mapped("8d29754a", 1, "f1", source="kics"), "n/a")
+    logging = _on(_mapped("AWS-0089", 5, "f2"), "main.tf:5-8")
+    still = _on(_mapped("AWS-0089", 11, "r2"), rescanned_as)
+    # One the file had all along, on a named resource, so the baseline after
+    # the first fix names something and the per-resource question is asked.
+    other = {**_on(_mapped("AWS-0090", 20, "f9"), "Other"), "status": "needs-human-only"}
+    mock_table = MagicMock()
+    mock_table.query.side_effect = [{"Items": [analyzer, logging]}, {"Items": [analyzer, logging, other]}]
+    mock_dynamodb.Table.return_value = mock_table
+    mock_s3.get_object.return_value = {"Body": SimpleNamespace(read=lambda: b"original")}
+    mock_get_client.return_value.messages.create.side_effect = [
+        _fake_anthropic_response({"corrected_file_content": "fix 1", "rationale": "add", "assumptions": []}),
+        _fake_anthropic_response({"corrected_file_content": "fix 2", "rationale": "log", "assumptions": []}),
+    ]
+    mock_lambda_client.invoke.side_effect = [_scan_reply({"findings": [still, other]}),
+                                             _scan_reply({"findings": [other]})]
+
+    result = handler.handler({"pr_id": "chain-1"}, None)
+
+    assert result["superseded_count"] == 0
+    # Both passed, the second drafted on the first.
+    assert result["fix_proposed_count"] == 2
+    assert "fix 1" in _prompt_of(mock_get_client, 1)
+
+
 @patch.object(handler, "_get_anthropic_client")
 @patch.object(handler, "lambda_client")
 @patch.object(handler, "s3")
