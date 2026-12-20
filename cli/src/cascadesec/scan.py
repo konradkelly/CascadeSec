@@ -25,14 +25,14 @@ from cascadesec.errors import INCOMPLETE, OK, REFUSED, SERVICE, USAGE, CliError
 
 # The image this CLI runs, pinned by manifest digest, never a tag (§3.2):
 # local and pipeline results then come from the same tools at the same
-# versions. It is the manifest ECR holds for commit 3963687, which bakes in
-# the control excerpts of corpus/frameworks, published to GHCR by
-# `build-image.sh --ghcr` on 2026-12-14, which checked GHCR serves it byte
+# versions. It is the manifest ECR holds for commit 41b8026, which names
+# CloudFormation resources by logical id, published to GHCR by
+# `build-image.sh --ghcr` on 2026-12-20, which checked GHCR serves it byte
 # for byte. Bump it with each publish, with cli/Dockerfile's default
 # and the hook image in .pre-commit-hooks.yaml. Overridden by
 # CASCADESEC_SCANNER_IMAGE or --image, as for a local `cascadesec-scanner:local`.
 SCANNER_IMAGE = ("ghcr.io/konradkelly/cascadesec-scanner"
-                 "@sha256:ff0506bd9667c75df24d4b45bd0e8eb2b035cba2eae14cbc9a69d7540483a19d")
+                 "@sha256:8495da151be68a7e5f5ba3589ef9665c9c16052fb5f22799f0bab5832e91a2f0")
 
 FAIL_ON = ("critical", "high", "medium", "low", "any", "none")
 
