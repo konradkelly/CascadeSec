@@ -16,10 +16,10 @@ export function PrFindingsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<FindingStatus | 'all'>('all')
-  // 'by-control' collapses the same fix drafted across many files into one
-  // decision (docs/multi-iac-spec.md §5). Offered only once there is
-  // something to collapse.
-  const [view, setView] = useState<'by-finding' | 'by-control'>('by-finding')
+  // 'by-rule' collapses the same fix drafted across many files into one
+  // decision (docs/multi-iac-spec.md §5; keyed on the rule since phase 2
+  // step 5). Offered only once there is something to collapse.
+  const [view, setView] = useState<'by-finding' | 'by-rule'>('by-finding')
 
   const load = useCallback(async () => {
     if (!prId) return
@@ -122,16 +122,16 @@ export function PrFindingsPage() {
               </button>
               <button
                 type="button"
-                className={`btn btn--small${view === 'by-control' ? ' btn--primary' : ' btn--secondary'}`}
-                aria-pressed={view === 'by-control'}
-                onClick={() => setView('by-control')}
+                className={`btn btn--small${view === 'by-rule' ? ' btn--primary' : ' btn--secondary'}`}
+                aria-pressed={view === 'by-rule'}
+                onClick={() => setView('by-rule')}
               >
-                By control
+                By rule
               </button>
             </div>
           )}
 
-          {view === 'by-control' ? (
+          {view === 'by-rule' ? (
             <FixGroups prId={prId} findings={findings} onReviewed={load} />
           ) : (
             <FindingsTable

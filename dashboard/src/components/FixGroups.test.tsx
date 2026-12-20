@@ -60,7 +60,7 @@ describe('FixGroups', () => {
     // Each approval says it was one of a group, so the audit trail explains
     // itself without the page.
     expect(postReview.mock.calls[0][2]).toMatchObject({ action: 'approved' })
-    expect(postReview.mock.calls[0][2].notes).toContain('one of 3 CIS-Kubernetes-2.0 5.6.3 fixes on kubernetes')
+    expect(postReview.mock.calls[0][2].notes).toContain('one of 3 trivy KSV-0118 fixes on kubernetes')
     expect(await screen.findByText('3 fixes approved.')).toBeInTheDocument()
   })
 
@@ -123,6 +123,21 @@ describe('FixGroups', () => {
     ])
 
     expect(screen.queryByText(/only$/)).toBeNull()
+  })
+
+  it("names the group's rule, its title and the controls it cites", async () => {
+    renderGroups([
+      finding({ finding_id: 'a', file: 'k8s/api.yaml', title: 'Root file system is not read-only' }),
+      finding({ finding_id: 'b', file: 'k8s/web.yaml', source: 'kics', rule_id: 'c1', control_mappings: [] }),
+    ])
+
+    const trivy = screen.getByRole('region', { name: 'trivy KSV-0118 on kubernetes' })
+    expect(within(trivy).getByText('Root file system is not read-only')).toBeInTheDocument()
+    expect(within(trivy).getByText('Cites CIS-Kubernetes-2.0 5.6.3')).toBeInTheDocument()
+    // Each fix links to its finding by its file, the one thing that differs.
+    expect(within(trivy).getByRole('link', { name: 'k8s/api.yaml' })).toHaveAttribute('href', '/prs/pr-1/findings/a')
+    const kics = screen.getByRole('region', { name: 'kics c1 on kubernetes' })
+    expect(within(kics).getByText('Cites no control')).toBeInTheDocument()
   })
 
   it('offers no group action for a group of one', async () => {

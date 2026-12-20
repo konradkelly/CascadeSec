@@ -1,6 +1,7 @@
 import type { Finding } from '../types/finding'
 
-/** Drafted fixes grouped by what they fix: the control, on the kind of file.
+/** Drafted fixes grouped by what they fix: the scanner's rule, on the kind
+ *  of file.
  *
  *  Why this exists: Terraform findings cluster in a few files, Kubernetes
  *  findings repeat across many. On PugetScope one securityContext edit is
@@ -10,14 +11,24 @@ import type { Finding } from '../types/finding'
  *  each diff is verified on its own file -- and the repetition is collapsed
  *  here instead, where the attention is spent.
  *
- *  Keyed on (target_type, framework, control_id), not on rule_id: the same
- *  control is reached by a Trivy rule and a checkov rule, and grouping by
- *  rule would show the reviewer the same securityContext fix twice. */
+ *  Keyed on (target_type, source, rule_id). It keyed on the first control
+ *  until phase 2 step 5 (docs/completion.md): a finding now carries every
+ *  candidate control of its rule, so there is no first one, and one control
+ *  spans unrelated changes -- NIST SC-7 covers public IPs, endpoints and
+ *  databases alike -- which put them under one approval. A rule is one kind
+ *  of change. The cost is that the same edit reached by a Trivy rule and a
+ *  checkov rule shows as two groups, a second click. */
 export interface FixGroup {
   key: string
   target_type: string
-  framework: string
-  control_id: string
+  source: string
+  rule_id: string
+  /** The scanner's name for the rule, from the first finding that has one;
+   *  a KICS rule id alone is a UUID. */
+  title?: string
+  /** The controls the group's findings cite, each once, in first-seen
+   *  order: "CIS-AWS-1.4 2.1.5". Empty for a rule with no control (C11). */
+  controls: string[]
   findings: Finding[]
   /** Distinct files the group's fixes touch. */
   file_count: number
@@ -27,33 +38,25 @@ export interface FixGroup {
  *  resolved ones have nothing to approve; raw and mapped ones nothing yet. */
 export const DRAFTED_STATUSES = new Set<Finding['status']>(['fix-proposed', 'needs-human-only'])
 
-function groupKeyOf(finding: Finding): Pick<FixGroup, 'key' | 'target_type' | 'framework' | 'control_id'> {
-  const target_type = finding.target_type ?? 'unknown'
-  const mapping = finding.control_mappings?.[0]
-  // A fix drafted with no control (C11), or a record from before
-  // control_mappings was written this way, is grouped by its rule, so it
-  // lands somewhere visible rather than vanishing. Phase 2 step 5 moves
-  // every group to the rule.
-  const framework = mapping?.framework ?? finding.source
-  const control_id = mapping?.control_id ?? finding.rule_id
-  return { key: `${target_type}|${framework}:${control_id}`, target_type, framework, control_id }
-}
-
 export function groupFixes(findings: Finding[]): FixGroup[] {
   const groups = new Map<string, FixGroup>()
   for (const finding of findings) {
     if (!DRAFTED_STATUSES.has(finding.status)) continue
-    const id = groupKeyOf(finding)
-    let group = groups.get(id.key)
+    const target_type = finding.target_type ?? 'unknown'
+    const key = `${target_type}|${finding.source}:${finding.rule_id}`
+    let group = groups.get(key)
     if (!group) {
-      group = { ...id, findings: [], file_count: 0 }
-      groups.set(id.key, group)
+      group = { key, target_type, source: finding.source, rule_id: finding.rule_id, controls: [], findings: [], file_count: 0 }
+      groups.set(key, group)
     }
     group.findings.push(finding)
   }
   for (const group of groups.values()) {
+    group.findings.sort((a, b) => a.file.localeCompare(b.file) || a.finding_id.localeCompare(b.finding_id))
     group.file_count = new Set(group.findings.map((f) => f.file)).size
-    group.findings.sort((a, b) => a.file.localeCompare(b.file) || a.rule_id.localeCompare(b.rule_id))
+    group.title = group.findings.find((f) => f.title)?.title
+    const controls = group.findings.flatMap((f) => (f.control_mappings ?? []).map((m) => `${m.framework} ${m.control_id}`))
+    group.controls = Array.from(new Set(controls))
   }
   // Most repeated first: that is the group where one decision saves the most.
   return Array.from(groups.values()).sort(
