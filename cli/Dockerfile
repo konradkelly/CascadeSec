@@ -14,7 +14,7 @@
 # the tools the Lambda runs. build-image.sh --ghcr builds it on each scanner
 # publish. Locally, on a locally built scanner:
 #   docker build --build-arg SCANNER_IMAGE=cascadesec-scanner:local -t cascadesec-hook:local cli
-ARG SCANNER_IMAGE=ghcr.io/konradkelly/cascadesec-scanner@sha256:ff0506bd9667c75df24d4b45bd0e8eb2b035cba2eae14cbc9a69d7540483a19d
+ARG SCANNER_IMAGE=ghcr.io/konradkelly/cascadesec-scanner@sha256:8495da151be68a7e5f5ba3589ef9665c9c16052fb5f22799f0bab5832e91a2f0
 FROM ${SCANNER_IMAGE}
 ARG SCANNER_IMAGE
 

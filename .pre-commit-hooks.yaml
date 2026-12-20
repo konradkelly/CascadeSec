@@ -41,10 +41,10 @@
   # <repo>:/src`: --network none isolates the scan, and the two refs give
   # the hook the push's range, which `docker run` would not pass on. The
   # image is ghcr.io/konradkelly/cascadesec-hook, built on
-  # ghcr.io/konradkelly/cascadesec-scanner@sha256:ff0506bd9667c75df24d4b45bd0e8eb2b035cba2eae14cbc9a69d7540483a19d
+  # ghcr.io/konradkelly/cascadesec-scanner@sha256:8495da151be68a7e5f5ba3589ef9665c9c16052fb5f22799f0bab5832e91a2f0
   # (the digest scan.py's SCANNER_IMAGE pins; cli/tests/test_hook.py holds
   # all three together). Its entrypoint is `cascadesec hook`.
-  entry: --network none -e PRE_COMMIT_FROM_REF -e PRE_COMMIT_TO_REF ghcr.io/konradkelly/cascadesec-hook@sha256:3b7ff6ed418600b365577eac5dc1351822825737a53bfd28c566fc0f8931775d
+  entry: --network none -e PRE_COMMIT_FROM_REF -e PRE_COMMIT_TO_REF ghcr.io/konradkelly/cascadesec-hook@sha256:379a19c866eaaefb2c297f6aa0b44f31be4b32f4eb1477c59bb84dcfe7967a44
   language: docker_image
   files: \.(tf|tf\.json|tfvars|tfvars\.json|tofu|tofu\.json|ya?ml|bicep|json|template)$
   pass_filenames: true
