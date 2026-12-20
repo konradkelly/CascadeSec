@@ -564,7 +564,7 @@ textarea {
   color: var(--text-muted);
 }
 
-/* View toggle: by finding / by control */
+/* View toggle: by finding / by rule */
 
 .view-toggle {
   display: flex;
@@ -572,7 +572,7 @@ textarea {
   margin-bottom: 0.75rem;
 }
 
-/* Fix groups: one card per (control, target type), the same fix across
+/* Fix groups: one card per (rule, target type), the same fix across
    files listed inside it. */
 
 .fix-groups {
@@ -599,6 +599,16 @@ textarea {
 
 .fix-group__header p {
   margin: 0;
+}
+
+.fix-group__title {
+  font-weight: 500;
+  margin-top: 0.2rem;
+}
+
+.fix-group__controls {
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
 }
 
 .fix-group__target {

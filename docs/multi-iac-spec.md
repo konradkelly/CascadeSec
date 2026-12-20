@@ -512,12 +512,17 @@ and cap the pipeline per file as a backstop.**
   baseline 0 without a call, and the rest get a fresh budget. Per file
   because of fact 2. The budget spans a file's continuations, since the
   counters a continuation carries in are that file's.
-- *The dashboard groups drafted fixes by `(target_type, framework,
-  control_id)`* -- "By control" on the PR page -- one card per group, the
+- *The dashboard groups drafted fixes by `(target_type, source,
+  rule_id)`* -- "By rule" on the PR page -- one card per group, the
   files inside it, and a group approve for the fixes that are
-  scanner-verified `fix-proposed` with no unmet prerequisite. Keyed on the
-  control rather than the rule, because the same `securityContext` fix is
-  reached by a Trivy rule and a checkov rule. A `needs-human-only` fix is
+  scanner-verified `fix-proposed` with no unmet prerequisite. It keyed on
+  `(target_type, framework, control_id)` until completion phase 2 step 5,
+  because the same `securityContext` fix is reached by a Trivy rule and a
+  checkov rule. Once a finding carried every candidate control there was
+  no first one to key on, and one control such as NIST SC-7 spans public
+  IPs, endpoints and databases, so a group could put unrelated changes
+  under one approval. Keyed on the rule, the `securityContext` fix shows
+  as two groups, a second click. A `needs-human-only` fix is
   listed in the group and never bulk-approved: it is held because it deletes
   something or rests on a claim, and that is a per-fix judgement by
   construction. Each approval is its own audit event, noted as one of the
@@ -758,9 +763,10 @@ an artefact of the corpus target.
 
 So: **nothing new is needed.** `MAX_DRAFTS_PER_FILE` (default 8) is already
 the backstop, the per-file chain and the `cleared_by`/`resolved_by` supersede
-already collapse the within-file case, and the dashboard's group-by-control
+already collapse the within-file case, and the dashboard's grouped view
 forms `arm` and `bicep` groups with no change, since it keys on
-`(target_type, framework, control_id)` and those values simply appear. If a
+`target_type` and those values simply appear (with the control then, the
+rule since completion phase 2 step 5). If a
 real Azure pull request ever shows files-per-rule above ~5, reopen §5 then,
 with that measurement rather than this one.
 
@@ -1063,7 +1069,8 @@ hand (sandbox-spec §9 step 4).
       once.
 - [x] The deliberate filter on remediation volume (§5). Measured and
       decided 2026-09-19 (§5.1): draft everything, group by control at
-      review, `MAX_DRAFTS_PER_FILE` as the backstop. The severity floor it
+      review (by rule since completion phase 2 step 5),
+      `MAX_DRAFTS_PER_FILE` as the backstop. The severity floor it
       was leaning toward is dead -- checkov reports no severity.
 - [x] `iac_type` splits into `target_type` and `finding_class` (§3.1).
       Decided 2026-09-16, done with the function rename. Both are per

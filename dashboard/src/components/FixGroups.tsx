@@ -93,7 +93,7 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
         await postReview(prId, finding.finding_id, {
           action: 'approved',
           notes: [
-            `Approved as one of ${approvable.length} ${group.framework} ${group.control_id} fixes on ${group.target_type}.`,
+            `Approved as one of ${approvable.length} ${group.source} ${group.rule_id} fixes on ${group.target_type}.`,
             notes.trim(),
           ]
             .filter(Boolean)
@@ -120,11 +120,11 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
   const groupTool = singleSourceTool(group.target_type)
 
   return (
-    <section className="fix-group" aria-label={`${group.framework} ${group.control_id} on ${group.target_type}`}>
+    <section className="fix-group" aria-label={`${group.source} ${group.rule_id} on ${group.target_type}`}>
       <header className="fix-group__header">
         <div>
-          <span className="control-item__framework">{group.framework}</span>{' '}
-          <code className="control-item__id">{group.control_id}</code>
+          <span className="finding-link__source">{group.source}</span>{' '}
+          <code className="finding-link__rule">{group.rule_id}</code>
           <span
             className="badge badge--muted fix-group__target"
             title={groupTool ? singleSourceTitle(group.target_type, groupTool) : undefined}
@@ -132,6 +132,10 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
             {group.target_type}
             {groupTool && <> · {groupTool} only</>}
           </span>
+          {group.title && <div className="fix-group__title">{group.title}</div>}
+          <div className="muted fix-group__controls">
+            {group.controls.length ? `Cites ${group.controls.join(', ')}` : 'Cites no control'}
+          </div>
         </div>
         <p className="muted">
           {group.findings.length} fix{group.findings.length === 1 ? '' : 'es'} across {group.file_count} file
@@ -144,7 +148,6 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
         <thead>
           <tr>
             <th>Status</th>
-            <th>Rule</th>
             <th>File</th>
             <th>Self-check</th>
           </tr>
@@ -160,12 +163,8 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
                   to={`/prs/${encodeURIComponent(prId)}/findings/${encodeURIComponent(finding.finding_id)}`}
                   className="finding-link"
                 >
-                  <span className="finding-link__source">{finding.source}</span>
-                  <code className="finding-link__rule">{finding.rule_id}</code>
+                  <code>{finding.file}</code>
                 </Link>
-              </td>
-              <td>
-                <code>{finding.file}</code>
               </td>
               <td>
                 <SelfCheckBadge proposedFix={finding.proposed_fix} targetType={finding.target_type} />

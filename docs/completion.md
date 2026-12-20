@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,799, counted by collection on 2026-12-19 | 1,673 Python (Lambdas 970, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 114, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,803, counted by collection on 2026-12-20 | 1,673 Python (Lambdas 970, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 118, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -563,8 +563,11 @@ claim that the deployed system contradicts.
    by its own, and `corpus/test_corpus.py` holds the copies to the core's.
    A reopened fix goes back to mapped if its finding has controls and to
    raw if it never had any, keeping its reason. The dashboard and CLI say
-   why a fix cites no control. The grouped view by rule follows as its own
-   PR.
+   why a fix cites no control. The grouped view by rule (`#108`): the
+   dashboard's "By control" becomes "By rule", one card per
+   `(target_type, source, rule_id)` with the rule's title and every
+   control its fixes cite, and each group approval is noted with the rule.
+   The CLI has no grouped view.
 
    **Live check of C11, 2026-12-19** (`c11-smoke-1`, `cfn-s3-unencrypted`,
    $0.09): all 13 findings with no control were handled, 4 by a fix of
@@ -577,7 +580,21 @@ claim that the deployed system contradicts.
    fingerprints so that none changes, and remediation-agent ignores any
    position left. `#106` also triages KICS's IAM Access Analyzer rule
    `not-fixable`: one analyzer covers an account, and the run added one to
-   the template.
+   the template. Deployed 2026-12-20: the corpus uploaded, the scanner
+   rebuilt from `41b8026` as `8495da15` and pinned (`#107`), drift none.
+
+   **Live check again, 2026-12-20** (`cfn-names-1`, the same case): every
+   Trivy finding names `DataBucket`; AWS-0089 and AWS-0132 were drafted
+   fixes of their own (one passed, one held for a KMS key policy KICS
+   flags); the Access Analyzer finding stayed raw and undrafted. A rescan
+   of each fix credited with superseding a finding found all 16 gone from
+   their resource; the same check on `c11-smoke-1` finds its two. One thing
+   older than all of this, not fixed here: a logging fix adds a log bucket
+   that has no logging of its own, so KICS's and checkov's logging rules
+   move to the new bucket. The self-check counts a rule as new only if it
+   did not fire in the file before, so the same change passed for Trivy's
+   AWS-0089 and was held for checkov's CKV_AWS_18, whose count did not
+   fall.
 
    **Subset run after `#100`, 2026-12-14**, with `drift.py` reporting no
    drift, for $1.99: 7, 7 and 8 passed against step 4's 8, 9 and 8, and
