@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,810, counted by collection on 2026-12-21 | 1,673 Python (Lambdas 970, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 125, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,811, counted by collection on 2026-12-21 | 1,674 Python (Lambdas 971, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 125, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -615,15 +615,20 @@ claim that the deployed system contradicts.
    most severe findings in a file first, not those with a control, since
    C11 says a control does not decide what gets a fix. Up to 17 of the 83
    case files have more than eight eligible findings, so the run over every
-   case waits for it to be deployed and the subset run again. Until then
-   the last stays the 2026-12-14 one.
+   case waited for it to be deployed and the subset run again.
 
-   Done when the pipeline maps with no model call, deployed with the corpus
-   uploaded and the scanner image rebuilt (it bakes the corpus), and
-   `scripts/drift.py` is clean. One run over every case is then recorded
-   as step 2's was: how many newly eligible findings were drafted and how
-   many superseded, with the subset's passes and holds against step 4's
-   last run.
+   **Done 2026-12-21.** `#110` deployed, drift none. The subset again
+   (`regress-20261221-1411-1` to `-3`, $1.87): 16, 17 and 15 passed
+   against 7, 7 and 8, held 7, 7 and 9 against 12, 13 and 11, AWS-0077
+   back to 3 of 3 and no finding worse; these are the committed last. Then
+   every case once (`fixeval-20261221-cases-1`, $4.90): 243 drafts against
+   200, 89 passed against 67. Of 139 newly eligible findings, 31 passed,
+   28 were held, 55 were cleared by another fix and 24 were over a file's
+   budget. Findings with a control passed 58 against 67, within run-to-run
+   variation except 4 left over the budget. No invalid Terraform. The eval
+   README § Every case again has the tables, and two older problems it
+   found: a JSON template whose fix Trivy cannot scan, and a fix that
+   moves a rule to a resource it added.
 6. **What a hold costs a reviewer.** Step 2's audit cannot show that the
    gates hold back wrong fixes more than right ones: 2 of 15 passed fixes
    were wrong, against 6 of 30 held ones. Weighted by the 76 passed and
