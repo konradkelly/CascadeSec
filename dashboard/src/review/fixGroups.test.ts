@@ -46,9 +46,9 @@ describe('groupFixes', () => {
     expect(groups.map((g) => g.rule_id).sort()).toEqual(['AWS-0164', 'AWS-0180'])
   })
 
-  it('keeps the same rule from two scanners apart', () => {
-    // The price of keying on the rule: one edit reached by a Trivy rule and a
-    // checkov rule is two groups, a second click.
+  it("keeps two scanners' rules apart", () => {
+    // The price of keying on the rule, paid only when both were drafted: if
+    // the first fix passes and clears both, the second is superseded.
     const groups = groupFixes([
       finding({ finding_id: 'a' }),
       finding({ finding_id: 'b', source: 'checkov', rule_id: 'CKV_K8S_29' }),
