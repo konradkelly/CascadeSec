@@ -6,6 +6,7 @@ import { singleSourceTitle, singleSourceTool } from '../review/coverage'
 import { groupFixes, isBulkApprovable, type FixGroup } from '../review/fixGroups'
 import { findUnmetPrerequisites } from '../review/prerequisites'
 import type { Finding } from '../types/finding'
+import { RuleTitle } from './RuleTitle'
 import { SelfCheckBadge } from './SelfCheckBadge'
 import { StatusBadge } from './StatusBadge'
 
@@ -132,7 +133,11 @@ function FixGroupCard({ prId, group, blocked, onReviewed }: FixGroupCardProps) {
             {group.target_type}
             {groupTool && <> · {groupTool} only</>}
           </span>
-          {group.title && <div className="fix-group__title">{group.title}</div>}
+          {group.title && (
+            <div className="fix-group__title">
+              <RuleTitle title={group.title} />
+            </div>
+          )}
           <div className="muted fix-group__controls">
             {group.controls.length ? `Cites ${group.controls.join(', ')}` : 'Cites no control'}
           </div>

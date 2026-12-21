@@ -715,6 +715,11 @@ textarea {
   color: var(--accent);
 }
 
+.finding-link__title {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 .empty-state {
   padding: 2rem;
   text-align: center;

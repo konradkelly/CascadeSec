@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { cdkSource } from '../review/cdk'
 import { STATUS_LABELS } from '../review/stage'
 import type { Finding, FindingStatus } from '../types/finding'
+import { RuleTitle } from './RuleTitle'
 import { SelfCheckBadge } from './SelfCheckBadge'
 import { SeverityBadge } from './SeverityBadge'
 import { StatusBadge } from './StatusBadge'
@@ -113,6 +114,7 @@ export function FindingsTable({
                   >
                     <span className="finding-link__source">{finding.source}</span>
                     <code className="finding-link__rule">{finding.rule_id}</code>
+                    {finding.title && <RuleTitle title={finding.title} className="finding-link__title" />}
                   </Link>
                 </td>
                 <td>

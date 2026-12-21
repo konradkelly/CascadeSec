@@ -49,6 +49,29 @@ async function page(f: Finding) {
 
 beforeEach(() => getFinding.mockReset())
 
+describe('FindingDetailPage, the heading', () => {
+  it("is the rule's name, with the id below it", async () => {
+    // A KICS rule id is a UUID, which names nothing.
+    const id = 'b2e8752c-3497-4255-98d2-e4ae5b46bbf5'
+    await page({
+      ...finding('fix-proposed', { self_check_passed: true, cleared: true }),
+      source: 'kics',
+      rule_id: id,
+      title: 'S3 Bucket Without Server-side-encryption',
+    })
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^S3 Bucket Without Server-side-encryption$/)
+    expect(screen.getByText(id)).toBeInTheDocument()
+  })
+
+  it('is the rule id on a record from before titles were kept', async () => {
+    await page(finding('fix-proposed', { self_check_passed: true, cleared: true }))
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AWS-0086')
+    expect(screen.getAllByText('AWS-0086')).toHaveLength(1)
+  })
+})
+
 describe('FindingDetailPage, a fix at each stage', () => {
   it('shows an approved edit as not re-checked, never as a failed fix', async () => {
     // review-api's edit: self-check reset, cleared false, agent's diff kept.
