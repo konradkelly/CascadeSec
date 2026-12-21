@@ -16,8 +16,11 @@ import type { Finding } from '../types/finding'
  *  candidate control of its rule, so there is no first one, and one control
  *  spans unrelated changes -- NIST SC-7 covers public IPs, endpoints and
  *  databases alike -- which put them under one approval. A rule is one kind
- *  of change. The cost is that the same edit reached by a Trivy rule and a
- *  checkov rule shows as two groups, a second click. */
+ *  of change. The cost is small: when a fix passes its self-check and clears
+ *  another scanner's rule too, that finding is superseded and has no card.
+ *  One edit shows as two groups when the first draft failed and the second
+ *  rule was drafted as well, or when files were fixed through different
+ *  scanners' rules. */
 export interface FixGroup {
   key: string
   target_type: string

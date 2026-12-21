@@ -521,8 +521,11 @@ and cap the pipeline per file as a backstop.**
   checkov rule. Once a finding carried every candidate control there was
   no first one to key on, and one control such as NIST SC-7 spans public
   IPs, endpoints and databases, so a group could put unrelated changes
-  under one approval. Keyed on the rule, the `securityContext` fix shows
-  as two groups, a second click. A `needs-human-only` fix is
+  under one approval. Keyed on the rule, one edit can show as two groups,
+  but only when both rules were drafted: a fix that passes and clears both
+  supersedes the second finding, which then has no card. That leaves files
+  where the first draft failed its self-check, and files fixed through
+  different scanners' rules. A `needs-human-only` fix is
   listed in the group and never bulk-approved: it is held because it deletes
   something or rests on a claim, and that is a per-fix judgement by
   construction. Each approval is its own audit event, noted as one of the
