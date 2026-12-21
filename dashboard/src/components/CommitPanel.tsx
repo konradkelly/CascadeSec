@@ -7,15 +7,21 @@ import {
   type CommitRequest,
   type PlannedFile,
 } from '../types/commit'
+import { namedRule } from '../review/ruleTitle'
 import { DiffViewer } from './DiffViewer'
+import { RuleTitle } from './RuleTitle'
 
 interface CommitPanelProps {
   prId: string
   /** Called when a request ends, so the page reloads the findings it marked. */
   onCommitted: () => Promise<void> | void
+  /** Rule id to name (review/ruleTitle.ts): the plan carries ids alone. */
+  titles?: Map<string, string>
   /** How often a running request is polled. Tests shorten it. */
   pollMs?: number
 }
+
+const NO_TITLES = new Map<string, string>()
 
 const OUTCOME_LABEL: Record<PlannedFile['outcome'], string> = {
   commit: 'will commit',
@@ -32,7 +38,7 @@ const OUTCOME_LABEL: Record<PlannedFile['outcome'], string> = {
  * verified. The request carries the tips and content hashes shown here, and
  * is refused if the plan has moved since.
  */
-export function CommitPanel({ prId, onCommitted, pollMs = 3000 }: CommitPanelProps) {
+export function CommitPanel({ prId, onCommitted, titles = NO_TITLES, pollMs = 3000 }: CommitPanelProps) {
   const { actor } = useAuth()
   const [plan, setPlan] = useState<CommitPlanResponse | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -145,7 +151,7 @@ export function CommitPanel({ prId, onCommitted, pollMs = 3000 }: CommitPanelPro
       ) : (
         <ul className="commit-files">
           {plan.files.map((f) => (
-            <PlannedFileItem key={f.file} file={f} />
+            <PlannedFileItem key={f.file} file={f} titles={titles} />
           ))}
         </ul>
       )}
@@ -153,7 +159,7 @@ export function CommitPanel({ prId, onCommitted, pollMs = 3000 }: CommitPanelPro
       {unverified.length > 0 && (
         <p className="alert alert--warn">
           {unverified.length} fix{unverified.length === 1 ? ' was' : 'es were'} approved without passing
-          the self-check ({unverified.map((c) => c.rule_id).join(', ')}): edited, or held for review. They
+          the self-check ({unverified.map((c) => namedRule(c.rule_id, titles)).join(', ')}): edited, or held for review. They
           are committed and labelled unverified in the commit message; the scan of the commit's push is
           their check.
         </p>
@@ -201,7 +207,7 @@ export function CommitPanel({ prId, onCommitted, pollMs = 3000 }: CommitPanelPro
   )
 }
 
-function PlannedFileItem({ file }: { file: PlannedFile }) {
+function PlannedFileItem({ file, titles }: { file: PlannedFile; titles: Map<string, string> }) {
   return (
     <li className="commit-file">
       <div className="commit-file__header">
@@ -213,6 +219,7 @@ function PlannedFileItem({ file }: { file: PlannedFile }) {
           {file.chain.map((link) => (
             <span key={link.finding_id} className="commit-file__link">
               <code>{link.rule_id}</code>
+              {titles.has(link.rule_id) && <RuleTitle title={titles.get(link.rule_id)!} className="muted" />}
               {!link.verified && <span className="badge badge--fail">unverified</span>}
               {link.edited && <span className="badge badge--muted">edited</span>}
             </span>
@@ -222,7 +229,7 @@ function PlannedFileItem({ file }: { file: PlannedFile }) {
       {file.reason && <p className="alert alert--info">Held: {file.reason}</p>}
       {file.left_out.length > 0 && (
         <p className="muted">
-          Approved but not included: {file.left_out.join(', ')} -- drafted on a fix that is not approved.
+          Approved but not included: {file.left_out.map((id) => namedRule(id, titles)).join(', ')} -- drafted on a fix that is not approved.
         </p>
       )}
       {file.outcome === 'commit' && file.diff && (

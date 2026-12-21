@@ -6,6 +6,7 @@ import { FindingsTable } from '../components/FindingsTable'
 import { FixGroups } from '../components/FixGroups'
 import { UnmappedFindings } from '../components/UnmappedFindings'
 import { DRAFTED_STATUSES } from '../review/fixGroups'
+import { ruleTitles } from '../review/ruleTitle'
 import { STATUS_LABELS } from '../review/stage'
 import { isUnmapped, mappedShare } from '../review/unmapped'
 import type { Finding, FindingStatus } from '../types/finding'
@@ -48,6 +49,7 @@ export function PrFindingsPage() {
   // grouped by why. One that gets a fix (C11) leaves raw and joins the table.
   const reviewable = findings.filter((f) => !isUnmapped(f))
   const share = mappedShare(findings)
+  const titles = ruleTitles(findings)
 
   const statusCounts = reviewable.reduce(
     (acc, f) => {
@@ -86,7 +88,7 @@ export function PrFindingsPage() {
       {/* GitHub PRs only: a manual run's pr_id has no branch to commit to.
           Outside the loading block, so reloading the findings after a
           commit does not unmount the request it is polling. */}
-      {prId.startsWith('gh-') && <CommitPanel prId={prId} onCommitted={load} />}
+      {prId.startsWith('gh-') && <CommitPanel prId={prId} onCommitted={load} titles={titles} />}
 
       {loading && <p className="muted">Loading findings…</p>}
       {error && <p className="alert alert--error">{error}</p>}

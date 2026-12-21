@@ -61,6 +61,22 @@ beforeEach(() => {
 })
 
 describe('CommitPanel', () => {
+  it('names the rules the plan gives by id alone', async () => {
+    vi.mocked(getCommitPlan).mockResolvedValue(plan({ files: [{ ...toCommit, left_out: ['kics-uuid', 'CKV_AWS_24'] }] }))
+    const titles = new Map([
+      ['CKV_AWS_158', 'Ensure CloudWatch logs are encrypted'],
+      ['kics-uuid', 'S3 Bucket Without Versioning'],
+    ])
+    render(<CommitPanel prId="gh-1-3" onCommitted={vi.fn()} titles={titles} />)
+
+    // On the chain, beside the id; in a sentence, before it. No name, the id alone.
+    expect(await screen.findByText('Ensure CloudWatch logs are encrypted')).toBeInTheDocument()
+    expect(screen.getByText(/the self-check \(Ensure CloudWatch logs are encrypted \(CKV_AWS_158\)\)/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/not included: S3 Bucket Without Versioning \(kics-uuid\), CKV_AWS_24 --/),
+    ).toBeInTheDocument()
+  })
+
   it('shows the whole change per file, held files with why, and unverified links', async () => {
     vi.mocked(getCommitPlan).mockResolvedValue(plan())
     render(<CommitPanel prId="gh-1-3" onCommitted={vi.fn()} />)

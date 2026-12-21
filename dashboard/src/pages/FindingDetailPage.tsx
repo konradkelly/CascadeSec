@@ -13,6 +13,7 @@ import { ControlMapping } from '../components/ControlMapping'
 import { RepositoryQuestions } from '../components/RepositoryQuestions'
 import { DiffViewer } from '../components/DiffViewer'
 import { ReviewActions } from '../components/ReviewActions'
+import { RuleTitle } from '../components/RuleTitle'
 import { SelfCheckBadge, humanGates } from '../components/SelfCheckBadge'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { StatusBadge } from '../components/StatusBadge'
@@ -176,10 +177,13 @@ export function FindingDetailPage() {
       <div className="finding-header">
         <div>
           <h1>
-            <code>{finding.rule_id}</code>
+            {finding.title ? <RuleTitle title={finding.title} /> : <code>{finding.rule_id}</code>}
           </h1>
           <p className="finding-meta">
             <span>{finding.source}</span>
+            {/* The heading is the rule's name; its id stays, because it is
+                what looks the rule up. */}
+            {finding.title && <code>{finding.rule_id}</code>}
             <span>·</span>
             {cdkSource(finding) && (
               <>
