@@ -605,6 +605,19 @@ claim that the deployed system contradicts.
    README § The regression subset has the reading. These runs are now the
    last.
 
+   **Subset run after C11, 2026-12-21** (`regress-20261221-1117-1` to
+   `-3`, on `77a732b`, drift none, $1.70): 15, 14 and 14 passed, 5 of them
+   each time on findings with no control, with no suppression, deletion or
+   invalid Terraform. One finding did worse. A file gets eight drafts, taken
+   by position, so in `rds-literal-password` the newly eligible findings,
+   two of them LOW, used the slots and the MEDIUM AWS-0077 was not drafted
+   in any run, where it had passed in every one before. `#110` takes the
+   most severe findings in a file first, not those with a control, since
+   C11 says a control does not decide what gets a fix. Up to 17 of the 83
+   case files have more than eight eligible findings, so the run over every
+   case waits for it to be deployed and the subset run again. Until then
+   the last stays the 2026-12-14 one.
+
    Done when the pipeline maps with no model call, deployed with the corpus
    uploaded and the scanner image rebuilt (it bakes the corpus), and
    `scripts/drift.py` is clean. One run over every case is then recorded

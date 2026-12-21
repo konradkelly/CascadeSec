@@ -109,6 +109,8 @@ FINDING_TIME_RESERVE_MS = int(os.environ.get("FINDING_TIME_RESERVE_SECONDS", "69
 # per file because files are remediated in parallel (Map, concurrency 4) and
 # this invocation cannot see the others.
 MAX_DRAFTS_PER_FILE = int(os.environ.get("MAX_DRAFTS_PER_FILE", "8"))
+# Which findings the budget goes to first (_severity_rank).
+SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 s3 = boto3.client("s3")
 dynamodb = boto3.resource("dynamodb")
@@ -514,8 +516,12 @@ def _group_by_file(findings):
 
     The order decides which fix every later fix is drafted against, so it has
     to be deterministic: a re-run that shuffled it would produce a different
-    chain, and different diffs, from identical inputs. Sorted by position in
-    the file, then by identity to break ties between two rules on one line.
+    chain, and different diffs, from identical inputs. Most severe first,
+    because MAX_DRAFTS_PER_FILE runs out in this order: by position alone,
+    drafts for LOW findings used up a file's budget before a MEDIUM one was
+    reached (the regression subset of 2026-12-21, rds-literal-password).
+    Then by position in the file, and by identity to break ties between two
+    rules on one line.
     """
     groups = collections.defaultdict(list)
     for finding in findings:
@@ -524,12 +530,19 @@ def _group_by_file(findings):
         yield file_path, sorted(groups[file_path], key=_remediation_order)
 
 
+def _severity_rank(finding):
+    """0 for CRITICAL to 3 for LOW; anything else, INFO, UNKNOWN or absent,
+    after them."""
+    return SEVERITY_RANK.get(str(finding.get("severity") or "").upper(), len(SEVERITY_RANK))
+
+
 def _remediation_order(finding):
     line_range = finding.get("line_range") or []
     start = line_range[0] if line_range else None
     # Both halves of line_range can be null (a rule that names a file rather
     # than a line), and DynamoDB hands the numbers back as Decimal.
     return (
+        _severity_rank(finding),
         int(start) if start is not None else 0,
         finding.get("source", ""),
         finding.get("rule_id", ""),
@@ -2084,7 +2097,6 @@ CDK_MAX_ATTEMPTS = 2
 # The resource as CDK synthesized it, shown to the model. A bucket is a few
 # hundred characters; a Lambda's inline policy can be long.
 CDK_EXCERPT_CHARS = 8000
-SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 CDK_COUNTERS = ("fix_proposed_count", "needs_human_only_count", "superseded_count",
                 "not_drafted_count", "error_count")
 
@@ -2213,8 +2225,7 @@ def _cdk_groups(findings, done):
         if path not in done:
             groups[path].append(f)
     for group in groups.values():
-        group.sort(key=lambda f: (SEVERITY_RANK.get(str(f.get("severity", "")).upper(), 9),
-                                  f.get("source", ""), f.get("rule_id", ""), f["finding_id"]))
+        group.sort(key=lambda f: (_severity_rank(f), f.get("source", ""), f.get("rule_id", ""), f["finding_id"]))
     return sorted(groups.items(), key=lambda kv: (_int(kv[1][0]["origin"].get("line")) or 0, kv[0]))
 
 

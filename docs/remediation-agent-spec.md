@@ -40,7 +40,8 @@ Matches the convention used by the other two Lambdas:
 
 1. Query DynamoDB for findings under `pk = PR#<pr_id>`, `status = "mapped"`,
    then **group them by `file` and process each file as a chain**, in a
-   deterministic order (position in the file, then identity). Every file in
+   deterministic order (most severe first, then position in the file, then
+   identity: the per-file draft budget runs out in this order). Every file in
    the live table carries between 3 and 22 findings, so drafting each fix
    from the pristine snapshot produces that many competing whole-file
    rewrites of the same few lines — on `demo-1`, two of them created the same
