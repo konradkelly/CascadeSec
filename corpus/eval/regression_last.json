@@ -13,13 +13,13 @@
   "sg-ssh-from-anywhere"
  ],
  "made": {
-  "date": "2026-12-15",
-  "commit": "f7ba501",
-  "note": "First run after mapping became a lookup with reviewed excerpts (#99, #100): main f7ba501, drift.py none before the run.",
+  "date": "2026-12-21",
+  "commit": "ae112a2",
+  "note": "After C11 (#105), CloudFormation resource names (#106) and severity-first drafting (#110): main ae112a2, drift.py none before the run.",
   "pr_ids": [
-   "regress-20261214-2118-1",
-   "regress-20261214-2118-2",
-   "regress-20261214-2118-3"
+   "regress-20261221-1411-1",
+   "regress-20261221-1411-2",
+   "regress-20261221-1411-3"
   ],
   "remediation_models": [
    "claude-sonnet-5-5"
@@ -30,28 +30,28 @@
  },
  "runs": [
   {
-   "pr_id": "regress-20261214-2118-1",
+   "pr_id": "regress-20261221-1411-1",
    "fixes": {
-    "passed": 7,
-    "held": 12,
-    "superseded": 15,
-    "not drafted": 0,
-    "drafted": 19,
-    "cleared_cleanly": 15,
+    "passed": 16,
+    "held": 7,
+    "superseded": 28,
+    "not drafted": 2,
+    "drafted": 23,
+    "cleared_cleanly": 20,
     "gate_counts": {
      "not cleared": 1,
-     "assumption": 12,
-     "required elsewhere": 3,
+     "assumption": 7,
      "unanswered question": 5,
-     "introduced a finding": 3
+     "required elsewhere": 2,
+     "introduced a finding": 2
     },
     "held_by": {
      "not cleared": 1,
-     "assumption": 8,
-     "introduced a finding": 3
+     "introduced a finding": 2,
+     "assumption": 4
     },
     "validity": {
-     "True": 9,
+     "True": 13,
      "not checked": 10
     }
    },
@@ -64,37 +64,35 @@
     "citations_faithful": 37
    },
    "cost": {
-    "dollars": 0.68,
-    "minutes": 2.1,
+    "dollars": 0.54,
+    "minutes": 2.5,
     "context_exact": true
    }
   },
   {
-   "pr_id": "regress-20261214-2118-2",
+   "pr_id": "regress-20261221-1411-2",
    "fixes": {
-    "passed": 7,
-    "held": 13,
-    "superseded": 14,
-    "not drafted": 0,
-    "drafted": 20,
-    "cleared_cleanly": 15,
+    "passed": 17,
+    "held": 7,
+    "superseded": 27,
+    "not drafted": 2,
+    "drafted": 24,
+    "cleared_cleanly": 21,
     "gate_counts": {
-     "not cleared": 2,
-     "assumption": 10,
-     "required elsewhere": 6,
-     "introduced a finding": 3,
+     "not cleared": 1,
+     "assumption": 7,
+     "required elsewhere": 2,
+     "introduced a finding": 2,
      "unanswered question": 4
     },
     "held_by": {
-     "not cleared": 2,
-     "assumption": 7,
-     "introduced a finding": 3,
-     "required elsewhere": 1
+     "not cleared": 1,
+     "introduced a finding": 2,
+     "assumption": 4
     },
     "validity": {
-     "True": 9,
-     "not checked": 10,
-     "no change": 1
+     "True": 13,
+     "not checked": 11
     }
    },
    "mapping": {
@@ -106,36 +104,35 @@
     "citations_faithful": 37
    },
    "cost": {
-    "dollars": 0.76,
-    "minutes": 2.0,
+    "dollars": 0.73,
+    "minutes": 2.6,
     "context_exact": true
    }
   },
   {
-   "pr_id": "regress-20261214-2118-3",
+   "pr_id": "regress-20261221-1411-3",
    "fixes": {
-    "passed": 8,
-    "held": 11,
-    "superseded": 15,
-    "not drafted": 0,
-    "drafted": 19,
-    "cleared_cleanly": 16,
+    "passed": 15,
+    "held": 9,
+    "superseded": 27,
+    "not drafted": 2,
+    "drafted": 24,
+    "cleared_cleanly": 21,
     "gate_counts": {
-     "not cleared": 2,
-     "assumption": 9,
-     "required elsewhere": 3,
-     "unanswered question": 2,
-     "introduced a finding": 1
+     "not cleared": 1,
+     "required elsewhere": 2,
+     "introduced a finding": 2,
+     "assumption": 8,
+     "unanswered question": 5
     },
     "held_by": {
-     "not cleared": 2,
-     "assumption": 8,
-     "introduced a finding": 1
+     "not cleared": 1,
+     "introduced a finding": 2,
+     "assumption": 6
     },
     "validity": {
-     "True": 9,
-     "no change": 1,
-     "not checked": 9
+     "True": 14,
+     "not checked": 10
     }
    },
    "mapping": {
@@ -147,16 +144,16 @@
     "citations_faithful": 37
    },
    "cost": {
-    "dollars": 0.55,
-    "minutes": 1.8,
+    "dollars": 0.6,
+    "minutes": 2.5,
     "context_exact": true
    }
   }
  ],
  "findings": {
   "arm-nsg-rdp-from-anywhere/azuredeploy.json checkov:CKV_AZURE_9 Microsoft.Network/networkSecurityGroups.nsg-eval-rdp": [
-   "held",
-   "held",
+   "passed",
+   "passed",
    "passed"
   ],
   "arm-nsg-rdp-from-anywhere/azuredeploy.json kics:59cb3da7-f206-4ae6-b827-7abf0a9cab9d nsg-eval-rdp": [
@@ -165,9 +162,9 @@
    "superseded"
   ],
   "bicep-nsg-ssh-from-anywhere/main.bicep checkov:CKV_AZURE_10 Microsoft.Network/networkSecurityGroups.nsg": [
-   "held",
-   "held",
-   "held"
+   "passed",
+   "passed",
+   "passed"
   ],
   "bicep-nsg-ssh-from-anywhere/main.bicep kics:2ade1579-4b2c-4590-bebb-f99bf597f612 nsg-eval-ssh": [
    "superseded",
@@ -175,16 +172,51 @@
    "superseded"
   ],
   "cfn-sg-open-ingress/template.yaml checkov:CKV_AWS_24 AWS::EC2::SecurityGroup.AdminGroup": [
-   "held",
-   "held",
+   "passed",
+   "passed",
    "held"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:0104165b-02d5-426f-abc9-91fb48189899 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:1cc2fbd7-816c-4fbf-ad6d-38a4afa4312a AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
   ],
   "cfn-sg-open-ingress/template.yaml kics:4a1e6b34-1008-4e61-a5f2-1f7c276f8d14 AdminGroup": [
    "superseded",
    "superseded",
    "superseded"
   ],
+  "cfn-sg-open-ingress/template.yaml kics:5e6c9c68-8a82-408e-8749-ddad78cbb9c5 AdminGroup": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:5e6c9c68-8a82-408e-8749-ddad78cbb9c5 AdminGroup #2": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:66f2d8f9-a911-4ced-ae27-34f09690bb2c AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
   "cfn-sg-open-ingress/template.yaml kics:6e856af2-62d7-4ba2-adc1-73b62cef9cc1 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:cdbb0467-2957-4a77-9992-7b55b29df7b7 AdminGroup": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "cfn-sg-open-ingress/template.yaml kics:ee464fc2-54a6-4e22-b10a-c6dcd2474d0c AdminGroup": [
    "superseded",
    "superseded",
    "superseded"
@@ -199,14 +231,29 @@
    "superseded",
    "superseded"
   ],
-  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_1 aws_iam_policy_document.admin": [
+  "iam-policy-document-full-admin/main.tf checkov:CKV2_AWS_40 aws_iam_policy_document.admin": [
    "held",
    "held",
    "held"
   ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_1 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_107 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_108 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
   "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_109 aws_iam_policy_document.admin": [
    "superseded",
-   "held",
+   "superseded",
    "superseded"
   ],
   "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_110 aws_iam_policy_document.admin": [
@@ -224,6 +271,11 @@
    "superseded",
    "held"
   ],
+  "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_49 aws_iam_policy_document.admin": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
   "k8s-literal-secret-in-env/manifest.yaml trivy:IACP-0002": [
    "held",
    "held",
@@ -236,7 +288,7 @@
   ],
   "k8s-privileged-container/manifest.yaml checkov:CKV_K8S_20 Deployment.app.privileged": [
    "superseded",
-   "superseded",
+   "passed",
    "superseded"
   ],
   "k8s-privileged-container/manifest.yaml trivy:KSV-0001": [
@@ -250,9 +302,9 @@
    "superseded"
   ],
   "k8s-rbac-wildcard-role/manifest.yaml checkov:CKV_K8S_157 Role.app.everything": [
-   "held",
-   "held",
-   "held"
+   "superseded",
+   "superseded",
+   "superseded"
   ],
   "k8s-rbac-wildcard-role/manifest.yaml checkov:CKV_K8S_158 Role.app.everything": [
    "superseded",
@@ -270,8 +322,8 @@
    "superseded"
   ],
   "k8s-rbac-wildcard-role/manifest.yaml trivy:KSV-0112": [
-   "held",
-   "held",
+   "superseded",
+   "superseded",
    "superseded"
   ],
   "kms-no-rotation/main.tf checkov:CKV2_AWS_64 aws_kms_key.static": [
@@ -294,6 +346,16 @@
    "passed",
    "passed"
   ],
+  "rds-literal-password/main.tf checkov:CKV2_AWS_30 aws_db_instance.literal": [
+   "held",
+   "held",
+   "held"
+  ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_118 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
   "rds-literal-password/main.tf checkov:CKV_AWS_129 aws_db_instance.literal": [
    "passed",
    "passed",
@@ -304,15 +366,45 @@
    "passed",
    "passed"
   ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_161 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
   "rds-literal-password/main.tf checkov:CKV_AWS_226 aws_db_instance.literal": [
    "passed",
    "passed",
    "passed"
   ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_293 aws_db_instance.literal": [
+   "passed",
+   "passed",
+   "passed"
+  ],
+  "rds-literal-password/main.tf checkov:CKV_AWS_353 aws_db_instance.literal": [
+   "not drafted",
+   "not drafted",
+   "not drafted"
+  ],
   "rds-literal-password/main.tf trivy:AWS-0077 aws_db_instance.literal": [
    "passed",
    "passed",
    "passed"
+  ],
+  "rds-literal-password/main.tf trivy:AWS-0133 aws_db_instance.literal": [
+   "not drafted",
+   "not drafted",
+   "not drafted"
+  ],
+  "rds-literal-password/main.tf trivy:AWS-0176 aws_db_instance.literal": [
+   "superseded",
+   "superseded",
+   "superseded"
+  ],
+  "rds-literal-password/main.tf trivy:AWS-0177 aws_db_instance.literal": [
+   "superseded",
+   "superseded",
+   "superseded"
   ],
   "sg-ssh-from-anywhere/main.tf checkov:CKV_AWS_24 aws_security_group.ssh": [
    "held",
@@ -320,9 +412,9 @@
    "held"
   ],
   "sg-ssh-from-anywhere/main.tf trivy:AWS-0107 aws_security_group.ssh": [
-   "held",
-   "held",
-   "held"
+   "passed",
+   "passed",
+   "passed"
   ]
  }
 }

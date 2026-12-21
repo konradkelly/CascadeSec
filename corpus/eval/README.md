@@ -908,6 +908,60 @@ time beside the Secret to create, and so held nothing on its own.
 Not measured: what these lists do to the audit's held-and-wrong count, or
 to the full case set. Both need more runs than the $5 spent here.
 
+### Every case again, after C11, 2026-12-21
+
+`fixeval-20261221-cases-1`, one run over every case on `ae112a2`, after
+the subset above: $4.90 and 19.5 minutes ($3.23 remediation, $1.67
+context-agent), against step 2's `fixeval-20261122-cases-1`.
+
+| | 2026-11-22 | 2026-12-21 |
+|---|---|---|
+| Findings | 512 | 512 |
+| Drafted | 200 | 243 |
+| Passed every gate | 67 | 89 |
+| Held | 133 | 154 |
+| Cleared the finding without adding one | 133 (66.5%) | 169 (69.5%) |
+| Superseded | 151 | 210 |
+| Not drafted, over the budget | 0 | 34, in 7 files |
+| Errors | 0 | 3 |
+| `terraform validate` | 97 valid, 0 invalid | 129 valid, 0 invalid |
+
+| Language | Passed, held (11-22) | Passed, held (12-21) |
+|---|---|---|
+| Terraform | 37, 67 | 55, 80 |
+| CloudFormation | 11, 11 | 18, 19 |
+| Bicep | 7, 15 | 6, 16 |
+| ARM | 5, 12 | 5, 13 |
+| Kubernetes | 4, 26 | 3, 23 |
+| OpenTofu | 3, 2 | 2, 3 |
+
+**The newly eligible findings.** 161 findings had no control and none was
+drafted before. 22 stay raw as triaged, 16 `hygiene` and 6 `not-fixable`.
+Of the other 139: 31 passed, 28 held, 55 were cleared by another fix, 24
+were over a file's budget and 1 errored.
+
+**The findings with a control** did slightly worse: 58 passed against 67,
+126 held against 133. Finding by finding, 47 passed both times, 9 moved
+from held to passed and 13 the other way, which is the run-to-run
+variation § Run to run describes. 10 were over the budget, 7 of them LOW,
+where none was before, 4 of them fixes that had passed. That is the cost
+of drafting more per file with the same eight drafts: severity, not a
+control, now decides what is left for the next run.
+
+**Two things to fix, neither caused by this step.**
+- *The three errors* are `cfn-json-syntax`. Each draft rewrote the
+  10-line template as one line of JSON, as `tf-json-unencrypted-bucket`'s
+  fix did in step 2, and Trivy then exited 2 on it while the original
+  scans cleanly. The scanner reports the first 500 characters of Trivy's
+  error output, which its start-up and version notices fill, so the cause
+  is not in the log. The findings keep their status, so a later run tries
+  again.
+- *A fix that adds a resource can move a rule rather than clear it.* A
+  logging fix adds a log bucket that has no logging of its own, and the
+  self-check counts a rule as new only if it did not fire in the file
+  before (`docs/completion.md` phase 2 step 5, the live check of
+  2026-12-20).
+
 ## The regression subset
 
 `docs/completion.md` phase 2 step 4. Before merging any change to a prompt,
@@ -1028,8 +1082,46 @@ it. That is the variation described above for the open-port cases: in the
 six runs under the same gates before this change, the fix passed in 4.
 Three runs cannot show that the new excerpt, which no longer says "such as
 22 (SSH)", played no part. If it did, the cost is a review, not a wrong
-fix let through. The change is kept, and these runs are **the committed
-last**.
+fix let through. The change is kept, and these runs were the committed
+last until 2026-12-21.
+
+**After C11, 2026-12-21.** `#105` drafts a fix for every finding except
+those on rules triaged `hygiene` or `not-fixable`, with or without a
+control, and `#106` names CloudFormation resources. The first three runs,
+`regress-20261221-1117-1` to `-3` on `77a732b` ($1.70), passed twice as
+many fixes, and one finding did worse: in `rds-literal-password`, where
+every finding is on line 1, the newly eligible ones took the file's eight
+drafts, two of them LOW, and the MEDIUM AWS-0077 was left `not-drafted`
+in all three runs, where it had passed in all three before. `#110` then
+drafts a file's most severe findings first. Three more runs, on `ae112a2`
+with `drift.py` reporting no drift, `regress-20261221-1411-1` to `-3`
+($1.87):
+
+| | 2026-12-14 | after C11 | after `#110` |
+|---|---|---|---|
+| Fixes passed | 7, 7, 8 | 15, 14, 14 | 16, 17, 15 |
+| Held | 12, 13, 11 | 9, 11, 11 | 7, 7, 9 |
+| Superseded | 15, 14, 15 | 27, 26, 26 | 28, 27, 27 |
+| Not drafted, over the budget | 0 | 2 each | 2 each |
+| Labelled findings mapped right | 20 of 20 each | 20 of 20 each | 20 of 20 each |
+| Faithful citations | 37 of 37 each | 37 of 37 each | 37 of 37 each |
+| Suppressions, deleted resources, invalid Terraform | none | none | none |
+
+AWS-0077 passes in 3 of 3 again, and no finding passes in fewer runs than
+before. Five passes a run are fixes for findings with no control.
+The two left undrafted are LOW findings in the RDS file.
+
+Two SSH fixes went from 0 of 3 to 3 of 3, Terraform's AWS-0107 and
+Bicep's CKV_AZURE_10, and the CloudFormation one from 0 to 2. Their drafts
+are the change they always were, the open source replaced by a required
+variable or parameter with no default, and no gate changed. The model no
+longer wrote that the deployer must supply the range, so neither the
+assumption gate nor `required_elsewhere` had anything to hold. These are
+correct fixes, but how often they are held depends on what the model
+chooses to state (§ A gap in the assumption gate), and that is phase 2
+step 6's subject.
+
+These runs are **the committed last**.
 
 ## How the labels were produced, and what happened to them
 
