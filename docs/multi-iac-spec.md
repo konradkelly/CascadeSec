@@ -511,7 +511,9 @@ and cap the pipeline per file as a backstop.**
   up: once the drafted fixes are accepted, most come back superseded at
   baseline 0 without a call, and the rest get a fresh budget. Per file
   because of fact 2. The budget spans a file's continuations, since the
-  counters a continuation carries in are that file's.
+  counters a continuation carries in are that file's. It goes to the most
+  severe findings first (since 2026-12-21; by position in the file before,
+  which let LOW findings crowd out a MEDIUM one).
 - *The dashboard groups drafted fixes by `(target_type, source,
   rule_id)`* -- "By rule" on the PR page -- one card per group, the
   files inside it, and a group approve for the fixes that are

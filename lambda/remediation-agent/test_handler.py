@@ -1613,7 +1613,31 @@ def test_ordering_survives_a_null_line_range():
     deterministic instead of raising."""
     unpositioned = {**_mapped("x", None, "f9"), "line_range": [None, None]}
 
-    assert handler._remediation_order(unpositioned)[0] == 0
+    assert handler._remediation_order(unpositioned)[1] == 0
+
+
+def test_the_most_severe_findings_in_a_file_are_drafted_first():
+    """The draft budget runs out in this order. By position, then scanner,
+    the LOW checkov finding came before the MEDIUM trivy one on the same line
+    and took its place (regress-20261221-1117-*, AWS-0077)."""
+    def at(rule, line, fid, severity, source="trivy"):
+        return {**_mapped(rule, line, fid), "severity": severity, "source": source}
+
+    findings = [
+        at("CKV_AWS_118", 1, "low", "LOW", "checkov"),
+        at("AWS-0077", 1, "medium", "MEDIUM"),
+        at("X", 1, "none", None),
+        at("Y", 1, "info", "INFO"),
+        at("AWS-0107", 40, "critical", "CRITICAL"),
+        at("AWS-0086", 30, "high-late", "HIGH"),
+        at("AWS-0087", 20, "high-early", "HIGH"),
+    ]
+
+    [(_, ordered)] = handler._group_by_file(findings)
+
+    # Within one severity, position in the file as before; INFO and unrated last.
+    assert [f["finding_id"] for f in ordered] == [
+        "critical", "high-early", "high-late", "medium", "low", "none", "info"]
 
 
 @patch.object(handler, "_get_anthropic_client")
