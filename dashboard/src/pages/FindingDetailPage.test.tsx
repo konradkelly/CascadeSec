@@ -64,6 +64,14 @@ describe('FindingDetailPage, the heading', () => {
     expect(screen.getByText(id)).toBeInTheDocument()
   })
 
+  it('names the inputs a passed fix adds, without holding it', async () => {
+    await page(finding('fix-proposed', { self_check_passed: true, cleared: true, required_inputs: ['ssh_cidrs'] }))
+
+    expect(screen.getByText(/This fix adds an input with no default/)).toBeInTheDocument()
+    expect(screen.getByText('ssh_cidrs')).toBeInTheDocument()
+    expect(screen.getByText('What this fix passed.')).toBeInTheDocument()
+  })
+
   it('is the rule id on a record from before titles were kept', async () => {
     await page(finding('fix-proposed', { self_check_passed: true, cleared: true }))
 

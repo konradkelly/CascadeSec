@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,811, counted by collection on 2026-12-21 | 1,674 Python (Lambdas 971, CLI 247, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 125, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,832, counted by collection on 2026-12-21 | 1,694 Python (Lambdas 990, CLI 248, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 126, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -628,7 +628,9 @@ claim that the deployed system contradicts.
    variation except 4 left over the budget. No invalid Terraform. The eval
    README § Every case again has the tables, and two older problems it
    found: a JSON template whose fix Trivy cannot scan, and a fix that
-   moves a rule to a resource it added.
+   moves a rule to a resource it added. Both are fixed since, with the
+   open-port fixes whose pass hung on an unneeded assumption; the eval
+   README says how.
 6. **What a hold costs a reviewer.** Step 2's audit cannot show that the
    gates hold back wrong fixes more than right ones: 2 of 15 passed fixes
    were wrong, against 6 of 30 held ones. Weighted by the 76 passed and

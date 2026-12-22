@@ -114,6 +114,12 @@ export interface ProposedFix {
    *  Non-empty forces human review. Absent on records written before the
    *  field existed. */
   required_elsewhere?: string[]
+  /** Parameters or variables with no default that the fix adds, found from
+   *  the file, not from what the model said. Not a gate: a missing value
+   *  stops the deploy before anything changes. The value the deployer gives
+   *  decides what the fix does, so it is shown. Absent on records written
+   *  before 2026-12-21. */
+  required_inputs?: string[]
   /** What the draft asked about the repository and what it was told, with
    *  citations. Absent on records written before context-agent existed;
    *  empty when the draft had nothing to ask. */

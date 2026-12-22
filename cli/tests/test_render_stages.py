@@ -55,6 +55,16 @@ def test_a_fix_held_for_work_elsewhere_lists_the_work():
     assert "Do not apply as-is" not in out
 
 
+def test_a_passed_fix_names_the_inputs_it_adds():
+    out = show("fix-proposed", {"diff": "--- a\n+++ b\n+x\n", "rationale": "Narrowed SSH.",
+                                "self_check_passed": True, "cleared": True,
+                                "required_inputs": ["ssh_allowed_cidrs"]})
+
+    assert "This fix adds inputs with no default." in out
+    assert "ssh_allowed_cidrs" in out
+    assert "Self-check passed" in out
+
+
 def test_a_committed_fix_names_its_commit():
     out = show("resolved", {"diff": "--- a\n+++ b\n+x\n", "rationale": "r", "self_check_passed": True,
                             "committed": {"sha": "c0ffee1234567890", "request_id": "r1", "at": "t"}})

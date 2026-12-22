@@ -156,7 +156,7 @@ FindingRecord (DynamoDB)
 ├── unmapped_reason: no-control | hygiene | not-fixable | unreviewed, only on a raw finding mapping-agent
 │                    found no candidate for (corpus/README.md); cleared when the finding maps
 ├── superseded_by: finding_id, only with status superseded
-├── proposed_fix: { diff, rationale, self_check_passed, cleared, self_check_new_findings: [], agent_diff?, applies_after: [], scan_errors: [],
+├── proposed_fix: { diff, rationale, self_check_passed, cleared, self_check_new_findings: [], required_inputs: [], agent_diff?, applies_after: [], scan_errors: [],
 │                   base_sha256, committed?: { sha, request_id, at } }   # v4, write-back-spec §5, §7
 └── created_at, updated_at
 
@@ -253,9 +253,12 @@ Both LLM-calling Lambdas constrain output to schema-validated JSON — no free t
   "diff": "unified diff format only",
   "rationale": "string",
   "self_check_passed": "boolean — set by code, not the LLM",
-  "self_check_new_findings": ["array of any new rule_ids introduced by the fix"]
+  "self_check_new_findings": ["array of any new rule_ids introduced by the fix, and \"rule on resource\" for a rule that moved to a resource it did not fire on before"],
+  "required_inputs": ["parameters or variables the fix added with no default, found in code"]
 }
 ```
+
+A rule that moves counts as new: a logging fix that adds a log bucket with no logging of its own clears the rule on the original bucket, and the rule then fires on the new one. The count by rule is unchanged, so before 2026-12-21 the self-check passed it.
 
 `self_check_passed` is **never** an LLM-asserted field — it's computed by re-running the deterministic scanner against the patched file and comparing findings before/after in code. This is the single most important integrity guarantee in the system.
 
@@ -292,6 +295,8 @@ Two structural consequences, both enforced in `remediation-agent` rather than re
 The surviving port-80 assumption names ACME HTTP-01 explicitly, so the fix now arrives with its own falsification test attached.
 
 **Measured again across every fix in the table on 2026-09-12**, after the gate had been live for four days: of 14 drafted fixes, 7 passed to `fix-proposed` and 6 were held — but only **2 of those 6 were held by `assumptions`**, both on PugetScope's security groups, and both name a real dependency (ACME HTTP-01, and `var.admin_cidrs` being populated). The other 4 were held by `self_check_new_findings`. On `demo-1`'s self-contained bucket fixes the gate fired **zero** times. So the consequence-based wording is holding: it is quiet on fixes that can be checked from the file and loud on the ones that cannot. The dominant reason a fix is held is not assumptions but a fix that introduces new findings — see §8.3.
+
+**A value for an input the fix added is not an assumption** (2026-12-21). An open-port fix replaces `0.0.0.0/0` with a parameter that has no default. Whether it passed depended on whether the model also wrote "the deployer will supply a trusted CIDR" as an assumption (corpus/eval/README.md § Every case again, after C11). A missing value stops the plan or deploy before anything changes, as `required_elsewhere` already says, so the prompt now excludes it, and code lists every such input in `required_inputs`, by comparing the file before and after. The dashboard and the CLI show the list on the fix, so the reviewer sees what the deployer must decide. An input the fix did not add, such as `var.admin_cidrs` above, is still the model's to declare.
 
 **Where this leads.** An assumption is a question the agent could not ask.
 `docs/context-agent-spec.md` (v5) is the component that asks them, under the

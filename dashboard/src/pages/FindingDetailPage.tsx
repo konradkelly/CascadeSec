@@ -162,6 +162,7 @@ export function FindingDetailPage() {
   // does what it says. Its own alert, because the reviewer's job differs --
   // an assumption is checked, this is scheduled.
   const requiredElsewhere = finding.proposed_fix?.required_elsewhere ?? []
+  const requiredInputs = finding.proposed_fix?.required_inputs ?? []
   const unanswered = (finding.proposed_fix?.questions ?? []).filter((q) => q.answer === 'unknown')
 
   return (
@@ -395,6 +396,26 @@ export function FindingDetailPage() {
               <ul>
                 {requiredElsewhere.map((r) => (
                   <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {requiredInputs.length > 0 && (
+            <div className="alert alert--info">
+              <p>
+                <strong>
+                  This fix adds {requiredInputs.length === 1 ? 'an input' : 'inputs'} with no default.
+                </strong>{' '}
+                The deploy stops until {requiredInputs.length === 1 ? 'it is' : 'each is'} given a value, so
+                nothing changes by accident, but the value decides what the fix allows. Check the rationale
+                for what to set:
+              </p>
+              <ul>
+                {requiredInputs.map((name) => (
+                  <li key={name}>
+                    <code>{name}</code>
+                  </li>
                 ))}
               </ul>
             </div>
