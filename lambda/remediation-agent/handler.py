@@ -572,7 +572,7 @@ def _remediate_finding(pr_id, finding, base_content, baseline_counts, applies_af
                     for q in remediation.get("questions") or []]
     elif questions:
         answers = [_not_looked_up(q, "No context-agent is deployed to answer it.") for q in questions]
-    corrected_content = remediation["corrected_file_content"]
+    corrected_content = _keep_json_layout(base_content, remediation["corrected_file_content"], file_path)
     rationale = remediation["rationale"]
     # The model's own claims, and nothing else. A question the repository
     # could not settle is not folded in here as a question-shaped "fact":
@@ -584,6 +584,11 @@ def _remediate_finding(pr_id, finding, base_content, baseline_counts, applies_af
     unanswered = [a["question"] for a in answers if a["answer"] == "unknown"]
 
     diff_text = _compute_diff(base_content, corrected_content, file_path)
+    # Not a gate: a missing value stops the deploy loudly. Recorded so the
+    # reviewer sees what the deployer will be asked for, whether or not the
+    # model mentioned it (decided 2026-12-21).
+    required_inputs = sorted(_required_inputs(corrected_content, file_path)
+                             - _required_inputs(base_content, file_path))
 
     # Gate before the self-check, not after: a suppression would *pass* the
     # self-check by construction, so there is no point scanning it.
@@ -659,7 +664,7 @@ def _remediate_finding(pr_id, finding, base_content, baseline_counts, applies_af
         finding, diff_text, rationale, self_check_passed, self_check_new_findings, cleared,
         dropped_resources=dropped_resources, assumptions=assumptions,
         applies_after=applies_after, questions=answers, base_sha256=base_sha256,
-        required_elsewhere=required_elsewhere,
+        required_elsewhere=required_elsewhere, required_inputs=required_inputs,
     )
     return _Outcome(
         self_check_passed,
@@ -1162,6 +1167,11 @@ def _call_remediation_agent(finding, original_content, answers=None, flagged="")
         "style choices, alternative approaches the reader might prefer, "
         "generic best-practice caveats, or restatements of what the fix does. "
         "Those belong in the rationale if they are worth saying at all.\n"
+        "Nor that someone will give a correct value to a parameter or "
+        "variable with no default that you added, such as the CIDR range "
+        "allowed to reach a port: a missing value stops the plan or deploy "
+        "before anything changes, and the reviewer is shown every input the "
+        "fix adds. Say in the rationale what the value decides.\n"
         "An empty list is the correct and expected answer for a "
         "self-contained fix. Every entry costs a human's attention, so a list "
         "padded with things that cannot actually break anything is worse than "
@@ -1800,6 +1810,96 @@ def _count_resource_triples(findings):
     })
 
 
+def _keep_json_layout(original, corrected, file_path):
+    """The draft re-indented like the original when the model returned a
+    JSON file spread over many lines as one line. Trivy 0.74's CloudFormation
+    parser panics on some one-line templates (slice bounds out of range in
+    its S3 bucket policy adapter; cfn-json-syntax, fixeval-20261221-cases-1,
+    all three drafts), and a one-line rewrite makes a diff nobody can review
+    (tf-json-unencrypted-bucket, 2026-11-22). Same keys, order and values;
+    only the layout changes. Anything else is returned as it came."""
+    if (not file_path.lower().endswith(".json") or original.strip().count("\n") < 2
+            or "\n" in corrected.strip()):
+        return corrected
+    try:
+        data = json.loads(corrected)
+    except ValueError:
+        return corrected
+    indent = re.search(r"\n([ \t]+)\S", original)
+    laid_out = json.dumps(data, indent=indent.group(1) if indent else 2, ensure_ascii=False)
+    return laid_out + ("\n" if original.endswith("\n") else "")
+
+
+def _required_inputs(content, file_path):
+    """Names of the parameters or variables the file declares with no
+    default, for the languages that have them: Terraform and OpenTofu
+    variables, CloudFormation and ARM parameters, Bicep params. Empty for
+    anything else, or a file that does not parse."""
+    name = file_path.lower()
+    try:
+        if name.endswith((".tf.json", ".tofu.json")):
+            variables = json.loads(content).get("variable") or {}
+            if isinstance(variables, list):
+                variables = {k: v for item in variables for k, v in item.items()}
+            return {k for k, v in variables.items() if "default" not in (v or {})}
+        if name.endswith((".tf", ".tofu")):
+            return _hcl_required_variables(content)
+        if name.endswith(".bicep"):
+            return {m.group(1) for m in re.finditer(r"(?m)^\s*param\s+(\w+)\s+([^\n=]*)$", content)
+                    if not m.group(2).rstrip().endswith("?")}
+        if name.endswith((".json", ".template")) and content.lstrip().startswith("{"):
+            data = json.loads(content)
+            if isinstance(data.get("parameters"), dict):
+                return {k for k, v in data["parameters"].items() if "defaultValue" not in (v or {})}
+            if isinstance(data.get("Parameters"), dict):
+                return {k for k, v in data["Parameters"].items() if "Default" not in (v or {})}
+            return set()
+        if name.endswith((".yaml", ".yml", ".template")):
+            return _cfn_yaml_required_parameters(content)
+    except (ValueError, AttributeError):
+        return set()
+    return set()
+
+
+def _hcl_required_variables(content):
+    required = set()
+    for m in re.finditer(r'(?m)^\s*variable\s+"([^"]+)"\s*\{', content):
+        depth, i = 1, m.end()
+        while i < len(content) and depth:
+            depth += {"{": 1, "}": -1}.get(content[i], 0)
+            i += 1
+        body = content[m.end():i - 1]
+        if not re.search(r"(?m)^\s*default\s*=", body):
+            required.add(m.group(1))
+    return required
+
+
+def _cfn_yaml_required_parameters(content):
+    """A CloudFormation template's parameters with no Default, read by
+    indentation: the Lambda has no YAML parser, and CloudFormation's tags
+    (!Ref) would need a custom one."""
+    lines = content.splitlines()
+    try:
+        start = next(i for i, l in enumerate(lines) if re.match(r"Parameters\s*:\s*$", l))
+    except StopIteration:
+        return set()
+    params, current, indent = {}, None, None
+    for line in lines[start + 1:]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line[0].isspace():
+            break
+        depth = len(line) - len(line.lstrip())
+        indent = depth if indent is None else indent
+        key = re.match(r"\s*([\w-]+)\s*:(.*)$", line)
+        if depth == indent and key:
+            current = key.group(1)
+            params[current] = "Default" in key.group(2)
+        elif current and re.match(r"\s+Default\s*:", line):
+            params[current] = True
+    return {k for k, has_default in params.items() if not has_default}
+
+
 def _is_position(finding):
     """Whether this finding's `resource` is "<file>:5-8": where Trivy found a
     resource it did not name. The scanner replaces these with the logical id
@@ -1843,10 +1943,33 @@ def _evaluate_self_check(finding, rescan_findings, baseline_counts, baseline_tri
     new_pairs = {
         pair for pair, n in rescan_counts.items() if n > baseline_counts.get(pair, 0)
     }
-    no_new_findings = not new_pairs
+    # And a rule now firing on a resource it did not fire on before, though
+    # its count did not rise. A fix that adds a resource can move a rule onto
+    # it: a logging fix adds a log bucket with no logging of its own, and the
+    # logging rules leave the bucket that was fixed for the one it added
+    # (cfn-names-1, 2026-12-20). The count stays put, so without this the
+    # same edit passed for one scanner's logging rule and was held for
+    # another's. Only for a rule whose every baseline instance names its
+    # resource: one stored with a position, or with none, cannot be matched
+    # to the rescan's, and would look moved when it was only named
+    # (_count_resource_triples, _is_position).
+    moved = set()
+    if baseline_triples:
+        named = collections.Counter()
+        for (source, rule_id, _), n in baseline_triples.items():
+            named[(source, rule_id)] += n
+        moved = {
+            triple for triple in _count_resource_triples(rescan_findings)
+            if not baseline_triples[triple] and triple[:2] not in new_pairs
+            and triple[:2] != target_pair
+            and named[triple[:2]] == baseline_counts.get(triple[:2], 0)
+        }
+    no_new_findings = not new_pairs and not moved
 
     self_check_passed = cleared and no_new_findings
-    self_check_new_findings = sorted(f"{source}:{rule_id}" for source, rule_id in new_pairs)
+    self_check_new_findings = sorted(
+        [f"{source}:{rule_id}" for source, rule_id in new_pairs]
+        + [f"{source}:{rule_id} on {resource}" for source, rule_id, resource in moved])
     # cleared is returned separately from self_check_passed because a failed
     # self-check has two different meanings a reviewer needs told apart: the
     # fix missed the original finding entirely (cleared=False), or it cleared
@@ -1994,6 +2117,7 @@ def _write_result(
     finding, diff_text, rationale, self_check_passed, self_check_new_findings, cleared,
     suppression_attempt=None, dropped_resources=None, assumptions=None, scan_errors=None,
     applies_after=None, questions=None, base_sha256=None, file=None, required_elsewhere=None,
+    required_inputs=None,
 ):
     table = dynamodb.Table(DYNAMODB_TABLE)
     # The file the fix edits, when it is not the finding's own: a CDK
@@ -2026,6 +2150,9 @@ def _write_result(
                 # Changes outside the file the fix needs to work once
                 # applied. Also forces human review.
                 "required_elsewhere": required_elsewhere or [],
+                # Parameters or variables with no default the fix adds: the
+                # deployer must give each a value. Not a gate; shown.
+                "required_inputs": required_inputs or [],
                 # The fixes, in order, that this one is drafted on top of --
                 # empty means it applies to the pristine file. Every file in
                 # this project carries several findings, so most fixes are not

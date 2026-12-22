@@ -185,6 +185,139 @@ def test_extra_instance_of_an_existing_rule_counts_as_a_new_finding():
     assert passed is False
 
 
+# ---------- _evaluate_self_check: a rule moved onto another resource ----------
+
+def _logging_case(kics_after, checkov_after="AWS::S3::Bucket.DataBucket"):
+    """cfn-names-1, 2026-12-20: Trivy's logging fix adds a log bucket with no
+    logging of its own, so KICS's and checkov's logging rules leave the
+    bucket that was fixed for the one the fix added."""
+    finding = {"source": "trivy", "rule_id": "AWS-0089", "finding_id": "t", "resource": "DataBucket"}
+    base = [finding,
+            {"source": "kics", "rule_id": "4552b71f", "finding_id": "k", "resource": "app-data"},
+            {"source": "checkov", "rule_id": "CKV_AWS_18", "finding_id": "c",
+             "resource": "AWS::S3::Bucket.DataBucket"}]
+    rescan = [{"source": "kics", "rule_id": "4552b71f", "finding_id": "k2", "resource": kics_after},
+              {"source": "checkov", "rule_id": "CKV_AWS_18", "finding_id": "c2", "resource": checkov_after}]
+    return finding, rescan, handler._count_pairs(base), handler._count_resource_triples(base)
+
+
+def test_a_rule_that_moves_to_a_resource_the_fix_added_is_a_new_finding():
+    finding, rescan, pairs, triples = _logging_case("app-data-logs", "AWS::S3::Bucket.DataLogs")
+
+    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, pairs, triples)
+
+    assert cleared is True
+    assert new_findings == ["checkov:CKV_AWS_18 on AWS::S3::Bucket.DataLogs", "kics:4552b71f on app-data-logs"]
+    assert passed is False
+
+
+def test_a_rule_still_on_the_resource_it_was_on_is_not_new():
+    finding, rescan, pairs, triples = _logging_case("app-data")
+
+    assert handler._evaluate_self_check(finding, rescan, pairs, triples) == (True, [], True)
+
+
+def test_a_rule_once_given_by_position_is_not_judged_by_resource():
+    """A baseline that gave the rule by position, or by no resource at all,
+    cannot be matched to the rescan's names: being named is not moving."""
+    finding = {"source": "kics", "rule_id": "k-rule", "finding_id": "t", "resource": "Other"}
+    base = [finding, {"source": "trivy", "rule_id": "AWS-0089", "finding_id": "p", "file": "t.yaml",
+                      "resource": "t.yaml:5-8"}]
+    rescan = [{"source": "trivy", "rule_id": "AWS-0089", "finding_id": "p2", "file": "t.yaml",
+               "resource": "DataBucket"}]
+
+    passed, new_findings, _ = handler._evaluate_self_check(
+        finding, rescan, handler._count_pairs(base), handler._count_resource_triples(base))
+
+    assert (passed, new_findings) == (True, [])
+
+
+# ---------- a JSON draft keeps the original's layout ----------
+
+def test_a_one_line_json_draft_is_laid_out_like_the_original():
+    """cfn-json-syntax, 2026-12-21: every draft came back as one line, and
+    Trivy 0.74 panics on that template. Pretty-printed, it scans."""
+    original = '{\n    "Resources": {\n        "B": {"Type": "AWS::S3::Bucket"}\n    }\n}\n'
+    draft = '{"Resources":{"B":{"Type":"AWS::S3::Bucket","Properties":{"Name":"caf\u00e9"}}}}'
+
+    laid_out = handler._keep_json_layout(original, draft, "stack/template.json")
+
+    assert laid_out.startswith('{\n    "Resources": {\n        "B": {')
+    assert laid_out.endswith("}\n") and '"caf\u00e9"' in laid_out
+    assert json.loads(laid_out) == json.loads(draft)
+
+
+@pytest.mark.parametrize("original, draft, path", [
+    ('{\n  "a": 1,\n  "b": 2\n}\n', '{\n"a": 1, "b": 3}\n', "t.json"),   # already several lines
+    ('{"a": 1}', '{"a": 2}', "t.json"),                                     # the original was one line
+    ('{\n  "a": 1,\n  "b": 2\n}\n', '{"a": 1, "b": }', "t.json"),         # does not parse: the scan says so
+    ('a:\n  b: 1\n  c: 2\n', 'a: {b: 1, c: 3}', "t.yaml"),                 # not JSON
+])
+def test_a_draft_is_otherwise_left_as_the_model_wrote_it(original, draft, path):
+    assert handler._keep_json_layout(original, draft, path) == draft
+
+
+# ---------- required inputs ----------
+
+@pytest.mark.parametrize("path, before, after, added", [
+    ("main.tf",
+     'variable "region" {\n  default = "us-east-1"\n}\n',
+     'variable "region" {\n  default = "us-east-1"\n}\nvariable "ssh_cidrs" {\n  type = list(string)\n'
+     '  validation {\n    condition = length(var.ssh_cidrs) > 0\n    error_message = "x"\n  }\n}\n',
+     ["ssh_cidrs"]),
+    ("main.tf.json", '{"resource": {}}', '{"variable": {"cidr": {"type": "string"}, "n": {"default": 1}}}',
+     ["cidr"]),
+    ("template.yaml",
+     "Parameters:\n  VpcId:\n    Type: AWS::EC2::VPC::Id\nResources: {}\n",
+     "Parameters:\n  VpcId:\n    Type: AWS::EC2::VPC::Id\n  AdminCidr:\n    Type: String\n"
+     "    AllowedPattern: '^x$'\n  Env:\n    Type: String\n    Default: dev\n"
+     "  Tier: {Type: String, Default: web}\nResources:\n  G: !Ref AdminCidr\n",
+     ["AdminCidr"]),
+    ("template.json", '{"Parameters": {}}', '{"Parameters": {"Cidr": {"Type": "String"}, "E": {"Default": "x"}}}',
+     ["Cidr"]),
+    ("azuredeploy.json", '{"parameters": {"location": {"defaultValue": "x"}}}',
+     '{"parameters": {"location": {"defaultValue": "x"}, "sourcePrefix": {"type": "string"}}}',
+     ["sourcePrefix"]),
+    ("main.bicep", "param location string = 'eastus'\n",
+     "param location string = 'eastus'\n@description('x')\nparam sshSource string\nparam tag string?\n",
+     ["sshSource"]),
+    ("deploy.yaml", "kind: Deployment\n", "kind: Deployment\nspec: {}\n", []),
+    ("broken.json", "{", "{", []),
+])
+def test_the_inputs_a_fix_adds_with_no_default_are_found(path, before, after, added):
+    assert sorted(handler._required_inputs(after, path) - handler._required_inputs(before, path)) == added
+
+
+@patch.object(handler, "_get_anthropic_client")
+@patch.object(handler, "lambda_client")
+@patch.object(handler, "s3")
+@patch.object(handler, "dynamodb")
+def test_a_fix_that_adds_a_required_input_passes_and_names_it(
+    mock_dynamodb, mock_s3, mock_lambda_client, mock_get_client
+):
+    """Decided 2026-12-21: a parameter with no default is not an assumption
+    (a missing value stops the deploy), and the reviewer is shown it whether
+    or not the model said so."""
+    original = 'resource "aws_security_group" "ssh" {\n  cidr_blocks = ["0.0.0.0/0"]\n}\n'
+    fixed = ('variable "ssh_cidrs" {\n  type = list(string)\n}\n\n'
+             'resource "aws_security_group" "ssh" {\n  cidr_blocks = var.ssh_cidrs\n}\n')
+    finding = _mapped("AWS-0107", 1, "f1")
+    mock_table = MagicMock()
+    mock_table.query.side_effect = [{"Items": [finding]}, {"Items": [finding]}]
+    mock_dynamodb.Table.return_value = mock_table
+    mock_s3.get_object.return_value = {"Body": SimpleNamespace(read=lambda: original.encode())}
+    mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
+        {"corrected_file_content": fixed, "rationale": "Narrowed SSH.", "assumptions": []})
+    mock_lambda_client.invoke.side_effect = [_scan_reply({"findings": []})]
+
+    result = handler.handler({"pr_id": "p"}, None)
+
+    assert result["fix_proposed_count"] == 1
+    written = mock_table.update_item.call_args_list[-1].kwargs["ExpressionAttributeValues"][":pf"]
+    assert written["required_inputs"] == ["ssh_cidrs"]
+    assert "Nor that someone will give a correct value to a parameter" in _prompt_of(mock_get_client, 0)
+
+
 # ---------- _evaluate_self_check: the flagged resource ----------
 
 def _open_ssh(resource, finding_id, source="checkov", rule_id="CKV_AWS_24"):

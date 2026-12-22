@@ -81,6 +81,35 @@ def _checkov_report(failed_checks=(), parsing_errors=()):
 
 # ---------- a tool that failed is not a tool that found nothing ----------
 
+def test_a_go_panic_is_kept_from_its_panic_line():
+    """cfn-json-syntax, 2026-12-21: the first 500 characters were INFO lines
+    and Trivy's upgrade notice, and the panic itself was cut off."""
+    stderr = (
+        "2026-12-22T06:43:08Z\tINFO\t[misconfig] Misconfiguration scanning is enabled\n" * 6
+        + "\n📣 Notices:\n  - Version 0.77.0 of Trivy is now available\n\n"
+        + "panic: runtime error: slice bounds out of range [-1:]\n\ngoroutine 1 [running]:\n"
+        + "github.com/aquasecurity/trivy/pkg/iac/adapters/cloudformation/aws/s3.getBucketPolicies(...)\n"
+        + "\truntime frame\n" * 400
+    )
+
+    excerpt = handler._stderr_excerpt(stderr)
+
+    assert excerpt.startswith("panic: runtime error: slice bounds out of range")
+    assert "s3.getBucketPolicies" in excerpt
+    assert len(excerpt) == handler.STDERR_EXCERPT_CHARS
+
+
+def test_any_other_failure_is_kept_from_its_end():
+    """A Python traceback puts the exception last."""
+    stderr = "INFO starting\n" * 300 + "Traceback (most recent call last):\n  ...\nKeyError: 'Resources'\n"
+
+    excerpt = handler._stderr_excerpt(stderr)
+
+    assert excerpt.endswith("KeyError: 'Resources'")
+    assert len(excerpt) == handler.STDERR_EXCERPT_CHARS
+    assert handler._stderr_excerpt("  fork/exec: permission denied \n") == "fork/exec: permission denied"
+
+
 @patch.object(handler.subprocess, "run")
 def test_trivy_producing_no_output_raises_rather_than_scanning_clean(mock_run):
     """The false-pass path. Trivy always emits a report object with --format

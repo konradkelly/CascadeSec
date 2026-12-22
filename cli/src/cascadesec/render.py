@@ -280,6 +280,12 @@ def _fix_sections(result, fix, out):
                "until they are made it breaks something or leaves the weakness in place:",
                fix["required_elsewhere"])
 
+    if fix.get("required_inputs"):
+        _alert(out, "This fix adds inputs with no default.",
+               "The deploy stops until each is given a value, so nothing changes by accident, "
+               "but the value decides what the fix allows. Check the rationale for what to set:",
+               fix["required_inputs"], colour="cyan")
+
     assumptions = fix.get("assumptions") or []
     unanswered = [q for q in fix.get("questions") or [] if q.get("answer") == "unknown"]
     if assumptions or unanswered:

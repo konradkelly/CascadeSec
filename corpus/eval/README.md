@@ -948,7 +948,8 @@ where none was before, 4 of them fixes that had passed. That is the cost
 of drafting more per file with the same eight drafts: severity, not a
 control, now decides what is left for the next run.
 
-**Two things to fix, neither caused by this step.**
+**Two things to fix, neither caused by this step**, and a third from the
+subset above. All three are fixed since, as described after this list.
 - *The three errors* are `cfn-json-syntax`. Each draft rewrote the
   10-line template as one line of JSON, as `tf-json-unencrypted-bucket`'s
   fix did in step 2, and Trivy then exited 2 on it while the original
@@ -961,6 +962,32 @@ control, now decides what is left for the next run.
   self-check counts a rule as new only if it did not fire in the file
   before (`docs/completion.md` phase 2 step 5, the live check of
   2026-12-20).
+- *The open-port fixes passed or were held on wording* (§ The regression
+  subset, After C11): AWS-0107 and `CKV_AZURE_10` went from 0 of 3 to 3 of
+  3 with the same edits, because the model stopped writing "the deployer
+  supplies the CIDR" as an assumption.
+
+**How they were fixed.**
+- *Trivy's crash.* Run locally on the pinned image, the one-line draft
+  panics inside Trivy 0.74 (`slice bounds out of range [-1:]` in
+  `cloudformation/parser.(*Property).AsRawStrings`, reached from the S3
+  adapter's `getBucketPolicies`); the same JSON pretty-printed scans with
+  exit 0 and the expected AWS-0089 and AWS-0132. remediation-agent now
+  lays out a one-line JSON draft with the original's indent when the
+  original spanned lines, which also keeps the diff readable, and the
+  scanner reports a Go panic from its `panic:` line and anything else from
+  the end of the tool's output, 1,500 characters either way.
+- *Moved rules.* A rule now counts as new when it fires on a resource it
+  did not fire on before, and every instance of it was on a named
+  resource before, so a rule first reported by position is not judged by
+  name. Replayed on the 89 passed fixes of `fixeval-20261221-cases-1`, it
+  holds one: the `cfn-s3-unencrypted` logging fix, the case it is for.
+- *Inputs a fix adds.* A value for a parameter or variable the fix added
+  with no default is no longer an assumption, for the same reason it is
+  not `required_elsewhere`: without it the deploy stops before anything
+  changes. Code lists those inputs in `proposed_fix.required_inputs`, and
+  the dashboard and the CLI show them on the fix. These need a run to
+  measure; the next subset run is it.
 
 ## The regression subset
 

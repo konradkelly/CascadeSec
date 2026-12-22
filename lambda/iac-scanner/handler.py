@@ -469,6 +469,27 @@ class ScannerError(RuntimeError):
     """
 
 
+STDERR_EXCERPT_CHARS = 1500
+
+
+def _stderr_excerpt(stderr):
+    """The part of a failed tool's stderr that says why it failed.
+
+    Not the start: Trivy writes INFO lines and an upgrade notice first, so the
+    first 500 characters of a panic held neither the panic nor where it came
+    from (cfn-json-syntax, fixeval-20261221-cases-1). A Go panic is read from
+    its "panic:" line, which with the top frames names the failing code; the
+    rest of the goroutine dump is the runtime's own frames. Anything else is
+    read from the end, where a Python traceback puts its exception and a CLI
+    its last error.
+    """
+    text = stderr.strip()
+    panic = text.find("panic: ")
+    if panic != -1 and (panic == 0 or text[panic - 1] == "\n"):
+        return text[panic:panic + STDERR_EXCERPT_CHARS]
+    return text[-STDERR_EXCERPT_CHARS:]
+
+
 def handler(event, context):
     pr_id = event["pr_id"]
     s3_prefix = event["s3_prefix"].rstrip("/") + "/"
@@ -1025,7 +1046,7 @@ def _run_trivy_once(work_dir, scanners):
     # binary itself failed.
     if not proc.stdout.strip():
         raise ScannerError(
-            f"trivy produced no output (exit {proc.returncode}): {proc.stderr.strip()[:500]}"
+            f"trivy produced no output (exit {proc.returncode}): {_stderr_excerpt(proc.stderr)}"
         )
     try:
         report = json.loads(proc.stdout)
@@ -1095,7 +1116,7 @@ def _run_kics(work_dir):
         # expected, not a failure, so the report's presence is the signal.
         if not os.path.exists(report_path):
             raise ScannerError(
-                f"kics wrote no report (exit {proc.returncode}): {proc.stderr.strip()[:500]}"
+                f"kics wrote no report (exit {proc.returncode}): {_stderr_excerpt(proc.stderr)}"
             )
         try:
             with open(report_path, encoding="utf-8") as fh:
@@ -1143,7 +1164,7 @@ def _run_checkov(work_dir):
     # checkov exits non-zero when it finds failed checks -- that's expected, not a failure.
     if not proc.stdout.strip():
         raise ScannerError(
-            f"checkov produced no output (exit {proc.returncode}): {proc.stderr.strip()[:500]}"
+            f"checkov produced no output (exit {proc.returncode}): {_stderr_excerpt(proc.stderr)}"
         )
     try:
         return json.loads(proc.stdout)
