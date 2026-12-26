@@ -39,8 +39,8 @@
   "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
   "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -107,8 +107,8 @@
   "question": "Is this workload a node agent that needs to see or signal host processes?",
   "why": "The application's code or image answers it: what the program does.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -131,8 +131,8 @@
   "question": "Has any principal using this policy called s3:Get* or s3:List*?",
   "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -158,8 +158,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -199,8 +199,8 @@
   "question": "Does any client connect to this database from outside the VPC?",
   "why": "VPC flow logs for the instance's interface answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -222,8 +222,8 @@
   "question": "Does anything reach this instance on its public IP?",
   "why": "Flow logs for its interface show inbound traffic from the internet, or none.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -290,8 +290,8 @@
   "question": "Which Postgres major version is the running instance on?",
   "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -339,8 +339,8 @@
   "question": "",
   "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (ssh_allowed_cidrs)",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -365,8 +365,8 @@
   "question": "Is this bucket the target of any server access logging configuration?",
   "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -388,8 +388,8 @@
   "question": "Does the image run as UID 10001 with no capabilities and a read-only root filesystem?",
   "why": "The application's code or image answers it: starting the image under that security context once shows it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -414,8 +414,8 @@
   "question": "Does anything connect to this SQL server's public endpoint?",
   "why": "The server's connection audit lists client addresses.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -441,8 +441,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -487,8 +487,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -513,8 +513,8 @@
   "question": "Is replacing the instance, or migrating its data first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -537,8 +537,8 @@
   "question": "Has anything using this policy created access keys, login profiles or service credentials?",
   "why": "CloudTrail records each of those calls.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -561,8 +561,8 @@
   "question": "Which actions have the principals using this policy called?",
   "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use. The repository has no attachment, which is why context-agent could not answer.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -587,8 +587,8 @@
   "question": "Which Postgres major version is the running instance on?",
   "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -656,8 +656,8 @@
   "question": "Which Postgres major version is the running instance on?",
   "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -683,8 +683,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -709,8 +709,8 @@
   "question": "Does the EKS cluster role's IAM policy allow it to use the new KMS key?",
   "why": "The role is outside the file; its attached policies, or the policy simulator, answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -735,8 +735,8 @@
   "question": "Does anything connect to this SQL server's public endpoint?",
   "why": "The server's connection audit lists client addresses.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -802,8 +802,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -846,8 +846,8 @@
   "question": "Has anything using this policy called IAM actions that take only resource \"*\"?",
   "why": "CloudTrail records the IAM calls; account-level ones are a short list.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -869,8 +869,8 @@
   "question": "Does any client connect with TLS 1.0 or 1.1?",
   "why": "The service's diagnostic logs record each connection's TLS version.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -892,8 +892,8 @@
   "question": "Which actions have the principals using this policy called?",
   "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -918,8 +918,8 @@
   "question": "Does any AWS service or other account publish to this topic?",
   "why": "Alarms, event rules and bucket notifications that target it are configuration, found by searching for the topic.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -980,8 +980,8 @@
   "question": "What reaches this security group from outside 10.0.0.0/8, and on which ports?",
   "why": "Both assumptions, other ports and admins inside 10.0.0.0/8, are answered by the same flow logs.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1028,8 +1028,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1092,8 +1092,8 @@
   "question": "Which actions have the principals using this policy called?",
   "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1115,8 +1115,8 @@
   "question": "Does the application talk to node-local services or interfaces?",
   "why": "The application's code or image answers it: its configuration names what it connects to.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1163,8 +1163,8 @@
   "question": "Does anything use SQL authentication, and is the Entra admin a group?",
   "why": "Two separate facts, one from the server's logs and one from the directory, so no single question settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1194,8 +1194,8 @@
   "question": "Which region is the source bucket in, and which key encrypts its objects?",
   "why": "Two facts, the provider's region and the source's encryption, before replication is known to work.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1238,8 +1238,8 @@
   "question": "Which verbs and resources do the subjects bound to this Role use?",
   "why": "The bindings are outside the repository; the cluster's audit log shows what they do.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1261,8 +1261,8 @@
   "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
   "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1307,8 +1307,8 @@
   "question": "Does anything reach this vault's public endpoint from outside trusted services?",
   "why": "The vault's diagnostic logs list callers.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1334,8 +1334,8 @@
   "question": "",
   "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (admin_s3_bucket_arns: which buckets it lists decides what stays readable)",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1357,8 +1357,8 @@
   "question": "Does the image run as UID 10001?",
   "why": "The application's code or image answers it: the files it writes and the port it binds, 8080, decide it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1380,8 +1380,8 @@
   "question": "Does the application listen on 8080?",
   "why": "The existing liveness probe already says 8080, and the image's configuration confirms it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1403,8 +1403,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1426,8 +1426,8 @@
   "question": "Does the application read or write under /host?",
   "why": "The application's code or image answers it: the paths it opens.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1449,8 +1449,8 @@
   "question": "Does the application need CAP_SYS_ADMIN?",
   "why": "The application's code or image answers it: whether it mounts or creates namespaces.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1493,8 +1493,8 @@
   "question": "Does anything attached to this group send traffic other than TCP 443?",
   "why": "Flow logs show outbound ports, DNS and NTP included.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1516,8 +1516,8 @@
   "question": "Does the container write to its root filesystem?",
   "why": "The application's code or image answers it: the paths it writes, or a run with a read-only root.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1560,8 +1560,8 @@
   "question": "Does any client use plain HTTP to this storage account?",
   "why": "The storage account's logs record the protocol of each request.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1601,8 +1601,8 @@
   "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
   "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1627,8 +1627,8 @@
   "question": "Does the EKS cluster role's IAM policy allow it to use the new KMS key?",
   "why": "The role is outside the file; its attached policies, or the policy simulator, answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1650,8 +1650,8 @@
   "question": "Does the application call the Kubernetes API?",
   "why": "The application's code or image answers it: whether it uses a Kubernetes client.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1694,8 +1694,8 @@
   "question": "Does tag v1.0.0 of the module hold the code the configuration uses now?",
   "why": "The module's repository answers it with one comparison.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1739,8 +1739,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1770,8 +1770,8 @@
   "question": "Does the function connect anywhere other than on TCP 443?",
   "why": "Flow logs answer it. The other assumption, that lambda_subnet_ids have a route, is about an input the fix added.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1817,8 +1817,8 @@
   "question": "Is this bucket the target of any server access logging configuration?",
   "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1840,8 +1840,8 @@
   "question": "Does the application need privileged mode?",
   "why": "The application's code or image answers it: it already runs as UID 10001 with every capability dropped.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1949,8 +1949,8 @@
   "question": "Do the subnets these instances run in have a NAT gateway or VPC endpoints?",
   "why": "The subnets' route tables answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -1972,8 +1972,8 @@
   "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
   "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2016,8 +2016,8 @@
   "question": "Does the image rely on setuid or setgid binaries?",
   "why": "The application's code or image answers it: a scan of the image for setuid files.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2059,8 +2059,8 @@
   "question": "Does any client connect with TLS 1.0 or 1.1?",
   "why": "The service's diagnostic logs record each connection's TLS version.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2082,8 +2082,8 @@
   "question": "Is replacing the instance, or migrating its data first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2126,8 +2126,8 @@
   "question": "Does the application listen on 8080?",
   "why": "The existing liveness probe already says 8080, and the image's configuration confirms it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2172,8 +2172,8 @@
   "question": "Who reads the old password, and when do they switch to the secret?",
   "why": "This is work to schedule, rotating the password and updating clients, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2217,8 +2217,8 @@
   "question": "Are the functions this principal manages all named escalate-* in this account and region?",
   "why": "The functions are configuration; a search, or a list of the account's functions, answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2258,8 +2258,8 @@
   "question": "Does the application share IPC with processes on the node?",
   "why": "The application's code or image answers it: it is rare outside node agents.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2303,8 +2303,8 @@
   "question": "Which Postgres major version is the running instance on?",
   "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2329,8 +2329,8 @@
   "question": "Is replacing the instance, or migrating its data first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2358,8 +2358,8 @@
   "question": "Is this bucket the target of any server access logging configuration?",
   "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2384,8 +2384,8 @@
   "question": "Does anything reach this vault's public endpoint?",
   "why": "The vault's diagnostic logs list callers.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2408,8 +2408,8 @@
   "question": "Has anything using this policy created or changed IAM roles, users or policies?",
   "why": "CloudTrail records each of those calls.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2473,8 +2473,8 @@
   "question": "Has any principal using this policy called s3:GetObject?",
   "why": "CloudTrail data events, where enabled, record it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2516,8 +2516,8 @@
   "question": "Does anything reach this workload on the node's port 8080?",
   "why": "Node flow logs show traffic to the host port.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2539,8 +2539,8 @@
   "question": "Does any network interface in this VPC use the default security group?",
   "why": "One describe-network-interfaces call answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2562,8 +2562,8 @@
   "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
   "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2608,8 +2608,8 @@
   "question": "How does CI authenticate to AWS?",
   "why": "The CI workflow answers it; developers already use profiles or SSO if they run Terraform at all.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2634,8 +2634,8 @@
   "question": "Is replacing the instance, or migrating its data first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2683,8 +2683,8 @@
   "question": "Does anything use SQL authentication, and is the Entra admin a group?",
   "why": "Two separate facts, one from the server's logs and one from the directory, so no single question settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2710,8 +2710,8 @@
   "question": "Does app:1.0.0 exist, and is it the release running now?",
   "why": "The registry and the release history answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2736,8 +2736,8 @@
   "question": "Does anything reach this vault's public endpoint?",
   "why": "The vault's diagnostic logs list callers.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2759,8 +2759,8 @@
   "question": "Does the key's policy allow CloudWatch Logs to use it?",
   "why": "The key is referenced by id, not defined here; get-key-policy answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2806,8 +2806,8 @@
   "question": "Is this bucket the target of any server access logging configuration?",
   "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2831,8 +2831,8 @@
   "question": "Does any subject bound to secret-reader list or watch secrets?",
   "why": "The bindings are outside the repository; the cluster's audit log shows the verbs used.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2854,8 +2854,8 @@
   "question": "Does any client connect to this database from outside the VPC?",
   "why": "VPC flow logs for the instance's interface answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2917,8 +2917,8 @@
   "question": "Has anything using this policy created a Lambda function with an execution role?",
   "why": "CloudTrail records CreateFunction with the role passed.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2940,8 +2940,8 @@
   "question": "Does any principal in another account assume this role?",
   "why": "CloudTrail's AssumeRole events name the caller's account.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -2988,8 +2988,8 @@
   "question": "Which digest is the verified release of the app image?",
   "why": "The digest in the fix is a placeholder, so someone has to supply the real one: work, not a lookup the fix can rely on.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3011,8 +3011,8 @@
   "question": "",
   "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (admin_cidr_blocks)",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3062,8 +3062,8 @@
   "question": "",
   "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (web_ingress_cidr_blocks)",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3088,8 +3088,8 @@
   "question": "Does the key's policy allow CloudTrail to use it?",
   "why": "The key is referenced by id, not defined here; get-key-policy answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3114,8 +3114,8 @@
   "question": "Is replacing the volume, or snapshotting and restoring it first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3140,8 +3140,8 @@
   "question": "Which Postgres major version is the running instance on?",
   "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3163,8 +3163,8 @@
   "question": "What concurrency should this function be limited to?",
   "why": "A reserved concurrency is a limit the owner chooses; metrics inform it but do not settle it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3186,8 +3186,8 @@
   "question": "Does any client connect with TLS 1.0 or 1.1?",
   "why": "The service's diagnostic logs record each connection's TLS version.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3209,8 +3209,8 @@
   "question": "Does any principal outside this account read objects from this bucket?",
   "why": "The bucket's access logs or CloudTrail data events name the requester's account.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3275,8 +3275,8 @@
   "question": "Does the container write to its root filesystem?",
   "why": "The application's code or image answers it: the paths it writes, or a run with a read-only root.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3298,8 +3298,8 @@
   "question": "Does any client connect with TLS 1.0 or 1.1?",
   "why": "The service's diagnostic logs record each connection's TLS version.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3350,8 +3350,8 @@
   "question": "Which region does the default provider use?",
   "why": "The root module's provider configuration answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3373,8 +3373,8 @@
   "question": "Do the subnets these instances run in have a NAT gateway or VPC endpoints?",
   "why": "The subnets' route tables answer it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3396,8 +3396,8 @@
   "question": "Which principals is this policy attached to?",
   "why": "One list-entities-for-policy call answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3423,8 +3423,8 @@
   "question": "",
   "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (nodeport_allowed_cidrs)",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3446,8 +3446,8 @@
   "question": "Does any network interface in this VPC use the default security group?",
   "why": "One describe-network-interfaces call answers it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3469,8 +3469,8 @@
   "question": "Do the instances in this group reach anything other than 10.0.0.0/8 on TCP 443?",
   "why": "Flow logs show the destinations and ports.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3492,8 +3492,8 @@
   "question": "Does anything call the EKS API from outside the VPC?",
   "why": "The cluster's audit log records source addresses.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3525,8 +3525,8 @@
   "question": "When do the applications switch to reading the password from the secret?",
   "why": "This is work to schedule, updating each client, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3551,8 +3551,8 @@
   "question": "Is replacing the volume, or snapshotting and restoring it first, acceptable?",
   "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  },
  {
   "pr_id": "fixeval-20261221-cases-1",
@@ -3594,7 +3594,7 @@
   "question": "Is this stack deployed in account 123456789012?",
   "why": "The ARN's account id looks like a placeholder; the deploying account's id settles it.",
   "drafted_by": "claude",
-  "reviewed": false,
-  "reviewed_by": ""
+  "reviewed": true,
+  "reviewed_by": "konradkelly"
  }
 ]
