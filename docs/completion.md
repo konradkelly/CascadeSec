@@ -647,13 +647,13 @@ claim that the deployed system contradicts.
    Konrad reviews it, as for the audit. Done when it is committed beside
    `fix_audit.json` and the count is in the eval README.
 
-   **Drafted 2026-12-25**, from `fixeval-20261221-cases-1`'s 154 held
+   **Done 2026-12-25**, from `fixeval-20261221-cases-1`'s 154 held
    fixes, in `corpus/eval/hold_classes.json`. Of the 102 an assumption
    held, one question settles 84: 60 about the deployment, 24 about the
    repository. 13 need the owner's decision, and 5 were only an input's
-   value, which `#112` no longer counts as an assumption. Konrad's
-   review is pending; the eval README § What settles a hold has the
-   tables.
+   value, which `#112` no longer counts as an assumption. Claude
+   drafted the classification (`#115`), and Konrad reviewed all 102 and
+   accepted them; the eval README § What settles a hold has the tables.
 
 **Phase 2 is done when** steps 1 to 6 are recorded and the README's
 headline cites all three numbers.

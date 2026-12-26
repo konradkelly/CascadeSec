@@ -1010,7 +1010,7 @@ required elsewhere the model listed, and the findings the rescan added.
 
 **The 102 an assumption held** are each classified by what would settle
 it (`settled_by`), with the question that would and one sentence of why.
-Claude drafted these; Konrad's review is pending.
+Claude drafted these, and Konrad reviewed all 102 and accepted them.
 - `deployment`: one question the running system answers, from flow
   logs, CloudTrail, access logs, or a describe call. "Does anything reach
   this storage account's public endpoint from a network the new rules do
