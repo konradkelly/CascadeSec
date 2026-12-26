@@ -127,7 +127,44 @@ aside, is part of what the project shows.
 | Bedrock and Vertex as model providers | portable-runtime-spec §6, P8 | Configuration only, never tested. The Anthropic API is the one tested provider | **Accepted 2026-11-28** (C8) |
 | The integration surfaces drafted in October and never committed: CI-platform recipes, an HCP Terraform run task, an MCP server, notifications, a VS Code extension | integrations-spec phases C-E (not in the repository) | Each is a new surface. SARIF already gets the findings into Code Scanning and SARIF viewers | **Accepted 2026-11-28** (C8). Whether integrations-spec is committed is C6, still open |
 | One patch per resource as the review unit, and bounded edits in place of whole-file replacements | §1, the 2026-11-28 review | It would change remediation, review-api, the committer, the gateway, the dashboard and the CLI: a v5 of its own. Superseding already folds in the mapped findings one fix clears, 151 of 351 in phase 2 step 2's run over every case. Its two cheap parts stay in: the grouped view's key (phase 2 step 5) and a scope check (phase 4 step 1) | **Accepted 2026-11-28** (C15) |
+| Validity checks for CloudFormation, Bicep, ARM and Kubernetes, and the cross-manifest check | phase 4 step 1 | Work on languages outside the primary tier (below). Until then a fix in them is checked by the scanners and the gates only, which phase 5's limitations say | **Accepted 2026-12-26** (C17) |
+| Ratings for Checkov checks outside Terraform's AWS ones | phase 4 step 6 | 693 of the 1,017 unrated checks, for providers and languages with less evidence or none | **Accepted 2026-12-26** (C17) |
 | `GET /prs` and `cascadesec prs` | cli-spec D8 | Stays open | Unchanged |
+
+### Support tiers (C17, accepted 2026-12-26)
+
+Terraform is what 1.0 is about. The other languages keep working and get no
+new work of their own before 1.0.
+
+| Tier | Languages | What it means |
+|---|---|---|
+| **Primary** | Terraform, on AWS | The README leads with it. New checks and ratings are built for it first |
+| **Supported** | OpenTofu, Kubernetes, CloudFormation, ARM, Bicep, CDK | Stays deployed, keeps its eval cases and gets bug fixes. The README says its fixes have less evidence behind them |
+| **Frozen** | Pulumi, Helm | Detection only, run by hand through `scripts/sandbox.py`, as now. The code and its tests stay, and nothing is added |
+
+The evidence is why Terraform is primary. The last run over every case
+(`fixeval-20261221-cases-1`) and the audit (phase 2 step 2), by language:
+
+| Language | Eval cases, clean ones included | Fixes passed, of those drafted | Audited passed fixes that were correct |
+|---|---|---|---|
+| Terraform | 45 | 55 of 135 | 8 of 8 |
+| CloudFormation | 7 | 18 of 37 | 2 of 2 |
+| Bicep | 7 | 6 of 22 | 2 of 2 |
+| ARM | 7 | 5 of 18 | 0 of 1 |
+| Kubernetes | 22 | 3 of 26 | 0 of 1 |
+| OpenTofu | 2 | 2 of 5 | 1 of 1 |
+
+Both passed fixes the audit found wrong are outside Terraform. With seven
+audited there, that shows where the claims are well supported, not that the
+other languages are broken. CDK has no eval cases and is not in the table;
+its evidence is testbed #4 and #5. "On AWS" is there because every Terraform
+case that names a cloud provider uses AWS.
+
+**Why the others are not removed.** What is left before 1.0 is mostly phase
+3, which does not depend on the language. Removing them would mean changing
+the scanner, remediation, the corpus and the evals, and measuring all three
+headline numbers again. CDK also needs CloudFormation, which is what its
+synthesis emits.
 
 ## 5. Steps
 
@@ -725,7 +762,9 @@ cuts it.
    **Terraform is settled** by phase 2 step 2: none of 126 fixes failed
    `terraform validate`, the eval README says so, and no gate is built.
    **Added 2026-11-28** (§1), each recorded by the scorer before anything
-   holds on it, and each held to the same rule:
+   holds on it, and each held to the same rule. Since 2026-12-26 the
+   first two are past 1.0 (§4, C17). Scope stays, because it applies to
+   every language:
    - **the other languages**, which nothing validates yet: cfn-lint for
      CloudFormation, `bicep build` for Bicep, kubeconform for Kubernetes,
      and for ARM whatever offline check exists, or a line saying there is
@@ -795,6 +834,15 @@ cuts it.
    Done when that check passes on the pinned image. `--unrated` stays,
    for a rating removed or a check renamed.
 
+   **Narrowed 2026-12-26** (C17) to Terraform's AWS checks only. Limiting it
+   to Terraform would save little, because 930 of the unrated checks are
+   Terraform checks: 324 AWS, 259 Azure, 151 Google Cloud and 196 others.
+   That was counted 2026-12-26 in the pinned image, `83e0bf49`, which lists
+   1,242 checks, 1,017 of them unrated, one fewer each than above.
+   The build check then fails on an unrated AWS check for Terraform, and
+   prints the count of the rest. Those stay `UNKNOWN`, and the verdict
+   goes on saying how many findings the gate left out.
+
 **Phase 4 is done when** each check exists, has passed at least once, and
 its result is recorded.
 
@@ -802,7 +850,8 @@ its result is recorded.
 
 1. **The README's first screen**:
    - one paragraph on what CascadeSec is and why;
-   - the three numbers;
+   - the three numbers, with fix quality also given by language, and the
+     support tiers in place of "Seven IaC languages" (§4, C17);
    - a two-minute recording;
    - the local quickstart;
    - a link to a testbed pull request;
@@ -835,6 +884,8 @@ its result is recorded.
    - the sandbox's containment and its DNS Firewall;
    - the 2026-10-11 destroy that the deploy guard now prevents.
 5. **Limitations**, stated plainly:
+   - the support tiers (§4, C17): fixes outside Terraform have less
+     evidence, and nothing but the scanners checks that they are valid;
    - Pulumi and Helm are detection only;
    - OpenTofu has one scanner;
    - drafts vary from run to run;
@@ -904,6 +955,7 @@ phase 1 ──▶ phase 2 ──────────────▶ phase 3,
 | C14 | Phase 3 builds the path from a scan to a fix in the working tree first, and `serve` last (§5) | **Accepted 2026-11-28** (Konrad) |
 | C15 | One patch per resource as the review unit, and bounded edits, out of 1.0 (§4) | **Accepted 2026-11-28** (Konrad) |
 | C16 | Checkov's rules rated by CascadeSec in the corpus, applied by the scanner and marked as ours (phase 1 step 8) | **Accepted 2026-11-30** (Konrad), each rating reviewed on `#95` |
+| C17 | Terraform first: support tiers, with Pulumi and Helm frozen; the other languages' validity checks past 1.0; and only Terraform's AWS checks rated (§4, phase 4 steps 1 and 6) | **Accepted 2026-12-26** (Konrad) |
 
 ## References
 
