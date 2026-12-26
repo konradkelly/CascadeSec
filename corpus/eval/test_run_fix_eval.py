@@ -112,6 +112,22 @@ def test_audit_sample_is_stratified_sized_and_repeatable():
     assert sample == fe.audit_sample([run("1", *rows)], 8)
 
 
+def test_holds_lists_every_held_fix_and_asks_only_assumptions_what_settles_them():
+    by_assumption = dict(r("a", fe.HELD), gates=["introduced a finding", "assumption"],
+                         held_by="introduced a finding", assumptions=["nothing connects on 22"],
+                         new_findings=["checkov:CKV_AWS_2"])
+    by_scan = dict(r("b", fe.HELD), gates=["not cleared"], held_by="not cleared")
+    held = fe.holds([run("1", by_assumption, by_scan, r("c", fe.PASSED), r("d", fe.SUPERSEDED))])
+
+    assert [h["finding_id"] for h in held] == ["a", "b"]
+    a, b = held
+    assert a["pr_id"] == "1" and a["held_by"] == "introduced a finding"
+    assert a["assumptions"] == ["nothing connects on 22"] and a["new_findings"] == ["checkov:CKV_AWS_2"]
+    assert (a["settled_by"], a["question"]) == ("", "")
+    assert (b["settled_by"], b["question"]) == (None, None)
+    assert b["assumptions"] == [] and b["required_elsewhere"] == []
+
+
 @pytest.mark.skipif(shutil.which("patch") is None, reason="needs patch")
 def test_corrected_applies_the_chain_in_order(tmp_path):
     src = tmp_path / "src" / "case"

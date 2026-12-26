@@ -107,7 +107,7 @@ CascadeSec 1.0 is done when all six hold:
 | CLI local scan, baseline, pre-commit hooks, SARIF | Merged by 2026-10-31. Images published to GHCR 2026-10-29, and again 2026-11-01 (`#76`) and 2026-11-03 (`#82`), public since 2026-11-01 | cli-spec §13, sarif-spec |
 | Portable runtime, phase 1: the core vendored into mapping-agent | Deployed 2026-10-31 | portable-runtime-spec §8 |
 | Portable runtime, phase 2: RecordStore and the G1-G9 suite | Merged 2026-10-31 (`#74`). No handler uses it yet. mapping-agent's zip vendors the core, so it was deployed with it the same day | portable-runtime-spec §12 |
-| Tests | 1,832, counted by collection on 2026-12-21 | 1,694 Python (Lambdas 990, CLI 248, corpus 320, the mapping, fix and regression evals' scoring 30, 13 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 126, Node harness 12. All run in CI without AWS credentials |
+| Tests | 1,833, counted by collection on 2026-12-25 | 1,695 Python (Lambdas 990, CLI 248, corpus 320, the mapping, fix and regression evals' scoring 30, 14 and 8, core 40, deploy guard and drift check 42, Helm harness 3), dashboard 126, Node harness 12. All run in CI without AWS credentials |
 
 ## 4. Not in 1.0
 
@@ -646,6 +646,14 @@ claim that the deployed system contradicts.
    write to its root filesystem? Claude drafts the classification and
    Konrad reviews it, as for the audit. Done when it is committed beside
    `fix_audit.json` and the count is in the eval README.
+
+   **Drafted 2026-12-25**, from `fixeval-20261221-cases-1`'s 154 held
+   fixes, in `corpus/eval/hold_classes.json`. Of the 102 an assumption
+   held, one question settles 84: 60 about the deployment, 24 about the
+   repository. 13 need the owner's decision, and 5 were only an input's
+   value, which `#112` no longer counts as an assumption. Konrad's
+   review is pending; the eval README § What settles a hold has the
+   tables.
 
 **Phase 2 is done when** steps 1 to 6 are recorded and the README's
 headline cites all three numbers.

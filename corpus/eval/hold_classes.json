@@ -1,0 +1,3600 @@
+[
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "003425c54c2eedb5",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "kics:574e8d82-1db2-4b9c-b526-e320ede9a9ff",
+  "resource": "sql-eval-noaudit",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:89b79fe5-49bd-4d39-84ce-55f5fc6f7764"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "010ca5c5b9084a88",
+  "file": "tf-json-unencrypted-bucket/main.tf.json",
+  "language": "terraform",
+  "rule": "trivy:AWS-0086",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Nothing relies on public ACLs or a public bucket policy for eval-plain-json-bucket, such as public static hosting or public object reads"
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
+  "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "03da1426f576041e",
+  "file": "cloudtrail-no-kms/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_35",
+  "resource": "aws_cloudtrail.plain",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Principals that read the trail logs from the S3 bucket \"eval-trail-bucket\" (for example log analysis or SIEM roles) must be granted kms:Decrypt on the new CloudTrail KMS key, or they will no longer be able to read new log files."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "0417fe68951daf90",
+  "file": "tf-json-unencrypted-bucket/main.tf.json",
+  "language": "terraform",
+  "rule": "trivy:AWS-0089",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "not cleared",
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Add a bucket policy on aws_s3_bucket.plain_logs allowing the S3 logging service principal (logging.s3.amazonaws.com) s3:PutObject on arn:aws:s3:::eval-plain-json-bucket-logs/s3-access-logs/plain/*, with an aws:SourceArn condition for the source bucket. Without it, no access logs are delivered."
+  ],
+  "new_findings": [
+   "trivy:AWS-0090",
+   "trivy:AWS-0132"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "057c8196d2a3ace4",
+  "file": "k8s-host-pid/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_17",
+  "resource": "Deployment.app.host-pid",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not need to see or signal host processes (e.g. it is not a node monitoring or debugging agent); otherwise removing hostPID would break that function."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Is this workload a node agent that needs to see or signal host processes?",
+  "why": "The application's code or image answers it: what the program does.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "05ac20fd3886031e",
+  "file": "cfn-iam-full-admin/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_108",
+  "resource": "AWS::IAM::ManagedPolicy.AdminPolicy",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No principal attached to this policy needs s3:Get* or s3:List* access, since those actions were removed and not scoped to bucket ARNs"
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has any principal using this policy called s3:Get* or s3:List*?",
+  "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "064f36946e91c84a",
+  "file": "arm-storage-network-default-allow/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_35",
+  "resource": "Microsoft.Storage/storageAccounts.stgevalopennet",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No client or service currently reaches storage account stgevalopennet over its public endpoint from an address or network that is not otherwise allowed; otherwise those clients lose access once default action is Deny."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "0696a4d54f4c9570",
+  "file": "tf-json-unencrypted-bucket/main.tf.json",
+  "language": "terraform",
+  "rule": "trivy:AWS-0090",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "06dc6141ba09b6cc",
+  "file": "rds-publicly-accessible/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_17",
+  "resource": "aws_db_instance.public",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client outside the VPC (e.g. developer laptops or external services) connects to this database over the public internet; if one does, it will lose connectivity."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect to this database from outside the VPC?",
+  "why": "VPC flow logs for the instance's interface answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "08d69ceaa2e04f85",
+  "file": "ec2-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_88",
+  "resource": "aws_instance.web",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Nothing depends on reaching aws_instance.web directly from the internet via a public IP, such as external clients or inbound health checks."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this instance on its public IP?",
+  "why": "Flow logs for its interface show inbound traffic from the internet, or none.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "097fe54e55cd1173",
+  "file": "cfn-cloudtrail-no-validation/template.yaml",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0015",
+  "resource": "Trail",
+  "gates": [
+   "not cleared",
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Grant kms:Decrypt on the new TrailKey to any roles or users that read the CloudTrail logs from the bucket (log analysis, SIEM, auditors), otherwise they will be unable to read the encrypted logs."
+  ],
+  "new_findings": [
+   "kics:da905474-7454-43c0-b8d2-5756ab951aba"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "0b4ed9ccf4af48f5",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "kics:487f4be7-3fd9-4506-a07a-eae252180c08",
+  "resource": "",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "10a759288ebcf0f1",
+  "file": "rds-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_30",
+  "resource": "aws_db_instance.plain",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing running instance is on Postgres major version 14, so pinning engine_version = 14 and family postgres14 does not force a version change or replacement."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_69"
+  ],
+  "settled_by": "deployment",
+  "question": "Which Postgres major version is the running instance on?",
+  "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "10fe2b95d2b37081",
+  "file": "subnet-auto-assign-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_11",
+  "resource": "aws_vpc.main",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_158",
+   "trivy:AWS-0017"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "155d82c5423593ba",
+  "file": "sg-ssh-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_24",
+  "resource": "aws_security_group.ssh",
+  "gates": [
+   "not cleared",
+   "assumption",
+   "unanswered question",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "The users and systems that legitimately need SSH to this security group connect from a fixed set of CIDR ranges that will be supplied in ssh_allowed_cidrs; any client connecting from outside those ranges will lose access."
+  ],
+  "required_elsewhere": [
+   "Set ssh_allowed_cidrs for aws_security_group.ssh in the calling module or tfvars file with the approved VPN/bastion CIDR ranges."
+  ],
+  "new_findings": [],
+  "settled_by": "input",
+  "question": "",
+  "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (ssh_allowed_cidrs)",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "186b4f20fe7eafc0",
+  "file": "opentofu-unencrypted-bucket/main.tofu",
+  "language": "opentofu",
+  "rule": "trivy:AWS-0132",
+  "resource": "aws_s3_bucket.tofu",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The bucket is not used as an S3 server access logging destination, which does not support SSE-KMS"
+  ],
+  "required_elsewhere": [
+   "Any IAM roles or principals outside this file that read or write objects in opentofu-plain-bucket must be granted kms:Decrypt and kms:GenerateDataKey on the new aws_kms_key.tofu key (via IAM policy), since the default key policy only delegates to account IAM"
+  ],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Is this bucket the target of any server access logging configuration?",
+  "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "1f75f4243ab5e5d2",
+  "file": "k8s-no-security-context/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_29",
+  "resource": "Deployment.app.bare",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The image app@sha256:0123... can run as non-root UID/GID 10001 with all capabilities dropped and a read-only root filesystem (it does not bind privileged ports or write outside mounted volumes)."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the image run as UID 10001 with no capabilities and a read-only root filesystem?",
+  "why": "The application's code or image answers it: starting the image under that security context once shows it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "2134d6abd6a67dc4",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_113",
+  "resource": "Microsoft.Sql/servers.sql-eval-noaudit",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or service connects to sql-eval-noaudit over its public endpoint; anything that does will lose access once public network access is disabled."
+  ],
+  "required_elsewhere": [
+   "Create a private endpoint (with private DNS zone privatelink.database.windows.net) for sql-eval-noaudit in the VNet where its clients run, so they can still connect."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything connect to this SQL server's public endpoint?",
+  "why": "The server's connection audit lists client addresses.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "220ad8cd66a61866",
+  "file": "bicep-storage-network-default-allow/main.bicep",
+  "language": "bicep",
+  "rule": "kics:9073f073-5d60-4b46-b569-0d6baa80ed95",
+  "resource": "stgevalopennet",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No client, application, or Azure service reaches this storage account over its public endpoint without being covered by an IP rule, virtual network rule, or private endpoint defined elsewhere."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "23e2be95b019fcda",
+  "file": "cfn-s3-unencrypted/template.yaml",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0132",
+  "resource": "DataBucket",
+  "gates": [
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Grant IAM roles/users that read or write objects in DataBucket kms:Decrypt, kms:GenerateDataKey and kms:Encrypt on the DataBucketKey key in their own IAM policies, since the key policy only delegates to IAM."
+  ],
+  "new_findings": [
+   "kics:da905474-7454-43c0-b8d2-5756ab951aba"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "23e526dd9a070002",
+  "file": "bicep-module-and-resource/main.bicep",
+  "language": "bicep",
+  "rule": "kics:d855ced8-6157-448f-9f1d-f05a41d046f7",
+  "resource": "stgevalmodule",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or service outside this repository (apps, pipelines, or users on the public internet) needs to reach stgevalmodule's data plane over its public endpoint, since all non-Azure-service access will now be denied."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "2488acb799e2eb15",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_16",
+  "resource": "AWS::RDS::DBInstance.Database",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing Database instance either holds no data that must be preserved or will be migrated, since enabling encryption forces replacement of the instance."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:e52395b4-250b-4c60-81d5-2e58c1d37abc"
+  ],
+  "settled_by": "decision",
+  "question": "Is replacing the instance, or migrating its data first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "25f61ecde5a61078",
+  "file": "cfn-iam-full-admin/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_107",
+  "resource": "AWS::IAM::ManagedPolicy.AdminPolicy",
+  "gates": [
+   "not cleared",
+   "assumption"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "No workflow relying on this policy needs to create IAM access keys, login profiles, or service-specific credentials; those operations will now be denied."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has anything using this policy created access keys, login profiles or service credentials?",
+  "why": "CloudTrail records each of those calls.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "26791cbfdf3b6408",
+  "file": "iam-policy-full-admin/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_40",
+  "resource": "aws_iam_policy.admin",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Whatever principals attach aws_iam_policy.admin (none found in the repo) do not need write or administrative actions beyond the read-only EC2, S3 and CloudWatch actions now allowed; if they do, they will lose that access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Which actions have the principals using this policy called?",
+  "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use. The repository has no attachment, which is why context-agent could not answer.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "2832f710c391548e",
+  "file": "secret-in-tfvars/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_30",
+  "resource": "aws_db_instance.app",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing running instance is not on a Postgres major version other than 16; pinning engine_version to 16 would otherwise force a failed downgrade or an unintended change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_69"
+  ],
+  "settled_by": "deployment",
+  "question": "Which Postgres major version is the running instance on?",
+  "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "29168e194f1892fc",
+  "file": "k8s-secret-in-env/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_35",
+  "resource": "Deployment.app.secret-env",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Change the application (or its entrypoint) that runs in the secret-env container to read the database password from /etc/secrets/db-credentials/password instead of the DB_PASSWORD environment variable."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "2d185321c3afd6b7",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_18",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV_AWS_144",
+   "checkov:CKV_AWS_145"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "2eecc5294fed808a",
+  "file": "rds-literal-password/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_30",
+  "resource": "aws_db_instance.literal",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "Pinning engine_version to 15 is acceptable; if the existing instance runs a different major version, this would force an unwanted upgrade or downgrade attempt, so the pin and parameter group family must match the actual version."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_69"
+  ],
+  "settled_by": "deployment",
+  "question": "Which Postgres major version is the running instance on?",
+  "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "35ce17021eece3fe",
+  "file": "bicep-storage-network-default-allow/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_35",
+  "resource": "Microsoft.Storage/storageAccounts.stg",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No client or service currently reaches this storage account over the public network or relies on a trusted-service bypass; with default Deny and bypass None, such access will be blocked."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "36c26f81038681f3",
+  "file": "eks-public-endpoint-open/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0039",
+  "resource": "aws_eks_cluster.open",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The EKS cluster role (arn:aws:iam::123456789012:role/eks) is permitted to use the new KMS key (the default key policy delegates to account IAM, so the role's IAM policy must allow kms:Encrypt/Decrypt/DescribeKey/CreateGrant); otherwise the cluster update may fail."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": "deployment",
+  "question": "Does the EKS cluster role's IAM policy allow it to use the new KMS key?",
+  "why": "The role is outside the file; its attached policies, or the policy simulator, answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "372cc297dd008404",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_113",
+  "resource": "Microsoft.Sql/servers.sql",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or service currently reaches this SQL server over its public endpoint; with public access disabled, those connections will fail."
+  ],
+  "required_elsewhere": [
+   "Create a private endpoint (with a private DNS zone for privatelink.database.windows.net) for the SQL server 'sql-eval-noaudit' in the clients' virtual network, so that legitimate clients can still connect."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything connect to this SQL server's public endpoint?",
+  "why": "The server's connection audit lists client addresses.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "3b90135509c40458",
+  "file": "sg-egress-to-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0104",
+  "resource": "aws_security_group.out",
+  "gates": [
+   "not cleared",
+   "unanswered question"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "3db9a299c1191515",
+  "file": "iam-policy-attached-to-user/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0143",
+  "resource": "aws_iam_user.alice",
+  "gates": [
+   "introduced a finding",
+   "deleted a resource"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "trivy:AWS-0123"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "3e821c857dcdae1e",
+  "file": "arm-storage-network-default-allow/azuredeploy.json",
+  "language": "arm",
+  "rule": "kics:9073f073-5d60-4b46-b569-0d6baa80ed95",
+  "resource": "stgevalopennet",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No client or service currently reaches stgevalopennet over the public network or through a trusted Azure service path; with defaultAction Deny and bypass None, such access will be blocked."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "3fec93f8025e102f",
+  "file": "subnet-auto-assign-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0178",
+  "resource": "aws_vpc.main",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_158",
+   "trivy:AWS-0017"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "407723acfbaf4ba3",
+  "file": "iam-policy-document-full-admin/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_356",
+  "resource": "aws_iam_policy_document.admin",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No consumer of this policy relies on iam:Get*/iam:List* actions that only support resource \"*\" (e.g. iam:GetAccountSummary, iam:ListAccountAliases) or on resource types outside user/role/group/policy (e.g. instance profiles, MFA devices); those calls would now be denied."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has anything using this policy called IAM actions that take only resource \"*\"?",
+  "why": "CloudTrail records the IAM calls; account-level ones are a short list.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "409996fdb1edc7d9",
+  "file": "bicep-module-and-resource/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_44",
+  "resource": "Microsoft.Storage/storageAccounts.stg",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client of this storage account is limited to TLS 1.0/1.1; such clients would be refused after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect with TLS 1.0 or 1.1?",
+  "why": "The service's diagnostic logs record each connection's TLS version.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "40bcc945d0c1c716",
+  "file": "cfn-iam-full-admin/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_110",
+  "resource": "AWS::IAM::ManagedPolicy.AdminPolicy",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The principals using this policy do not need write or administrative actions; if they do, they will lose that access and the needed actions must be granted explicitly and narrowly."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Which actions have the principals using this policy called?",
+  "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "42514d503e69bce3",
+  "file": "sns-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_26",
+  "resource": "aws_sns_topic.plain",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No AWS service (e.g. CloudWatch alarms, EventBridge, S3 events) or cross-account principal publishes to this topic, since the AWS-managed alias/aws/sns key policy cannot grant them kms:GenerateDataKey/Decrypt and publishing would fail."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "trivy:AWS-0136"
+  ],
+  "settled_by": "repository",
+  "question": "Does any AWS service or other account publish to this topic?",
+  "why": "Alarms, event rules and bucket notifications that target it are configuration, found by searching for the topic.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "429686c1ac5df972",
+  "file": "sns-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0095",
+  "resource": "aws_sns_topic.plain",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "trivy:AWS-0136"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "4a81106082d00ecb",
+  "file": "sg-rdp-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_25",
+  "resource": "aws_security_group.rdp",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "4d17217e51aad199",
+  "file": "sg-all-ports-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_24",
+  "resource": "aws_security_group.wide",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No workload relies on this security group admitting non-SSH traffic (other ports or protocols) from the internet, since those are now closed.",
+   "Administrators reach port 22 from within 10.0.0.0/8 (e.g. via VPN or bastion); otherwise SSH access would be lost."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "What reaches this security group from outside 10.0.0.0/8, and on which ports?",
+  "why": "Both assumptions, other ports and admins inside 10.0.0.0/8, are answered by the same flow logs.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "4e45b4553920ee52",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_23",
+  "resource": "Microsoft.Sql/servers.sql-eval-noaudit",
+  "gates": [
+   "not cleared",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Add a diagnostic setting (Microsoft.Insights/diagnosticSettings) on the sql-eval-noaudit master database that sends the SQLSecurityAuditEvents category to a Log Analytics workspace, storage account or event hub; without it the enabled auditing sends events nowhere."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "5026181695e0494b",
+  "file": "arm-storage-network-default-allow/azuredeploy.json",
+  "language": "arm",
+  "rule": "kics:d855ced8-6157-448f-9f1d-f05a41d046f7",
+  "resource": "stgevalopennet",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No clients or services currently reach stgevalopennet over its public endpoint without a network rule; with Deny and no allow rules they would lose access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "50f89095797ca6be",
+  "file": "cloudtrail-single-region/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_10",
+  "resource": "aws_cloudtrail.single",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_158",
+   "trivy:AWS-0017"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "515d0cc9e170ce51",
+  "file": "k8s-untrusted-registry/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "trivy:KSV-0125",
+  "resource": "",
+  "gates": [
+   "not cleared",
+   "unanswered question"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "52194beaf076d150",
+  "file": "iam-policy-document-full-admin/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_40",
+  "resource": "aws_iam_policy_document.admin",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Whatever principal this policy is attached to does not depend on administrator permissions beyond IAM read-only access (iam:Get*, iam:List*); if it does, those workloads will lose access after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Which actions have the principals using this policy called?",
+  "why": "IAM's last-accessed data and CloudTrail answer it, so the narrowed policy can be checked against use.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "541cbee95f29bd05",
+  "file": "k8s-host-network/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_19",
+  "resource": "Deployment.app.host-net",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not need to bind to or reach node-local interfaces or host-only services (e.g. a node-local agent on 127.0.0.1 or the node IP), which only worked via the host network namespace."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application talk to node-local services or interfaces?",
+  "why": "The application's code or image answers it: its configuration names what it connects to.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "566966ef777d6673",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0089",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV_AWS_144",
+   "checkov:CKV_AWS_145"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "575d6662680725a0",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV2_AZURE_27",
+  "resource": "Microsoft.Sql/servers.sql-eval-noaudit",
+  "gates": [
+   "not cleared",
+   "assumption"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "Nothing that connects to this server relies on SQL authentication (e.g. the sqladmin login), because azureADOnlyAuthentication disables it.",
+   "The Entra admin principal is a group; if it is a user, principalType must be changed to User."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "Does anything use SQL authentication, and is the Entra admin a group?",
+  "why": "Two separate facts, one from the server's logs and one from the directory, so no single question settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "57bbcc4bdb038168",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_144",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The default (unaliased) aws provider is configured for us-east-1 in the root module that includes this file, so us-west-2 is a different region from the source bucket.",
+   "The source bucket's objects are encrypted with the AWS-managed aws/s3 key in the same account, which the replication role can use for kms:Decrypt via the S3 service."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV2_AWS_64",
+   "checkov:CKV_AWS_18",
+   "trivy:AWS-0089"
+  ],
+  "settled_by": "decision",
+  "question": "Which region is the source bucket in, and which key encrypts its objects?",
+  "why": "Two facts, the provider's region and the source's encryption, before replication is known to work.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "57cacfe153ede1a1",
+  "file": "rds-literal-password/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_161",
+  "resource": "aws_db_instance.literal",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Grant the rds_iam role to the intended database users inside the database, and attach IAM policies allowing rds-db:connect on this instance's resource ID to the roles or users that should connect with IAM tokens. Without these, IAM authentication is enabled but nobody can use it."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "58865b220bcd0665",
+  "file": "k8s-rbac-wildcard-role/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_49",
+  "resource": "Role.app.everything",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Subjects bound to this Role (bound elsewhere, not in this repository) only need read-only access (get/list/watch) to pods, pod logs, services, configmaps and deployments in namespace 'app'; any write or other-resource access they rely on will stop working."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Which verbs and resources do the subjects bound to this Role use?",
+  "why": "The bindings are outside the repository; the cluster's audit log shows what they do.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "5a9dc6045515fdc2",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_6",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Nothing depends on this bucket being publicly readable (e.g. public ACLs, a public bucket policy, or static website hosting); enabling the block would break such access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
+  "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "5cd5e89671661165",
+  "file": "lambda-env-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_272",
+  "resource": "aws_lambda_function.fn",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Sign the fn.zip artifact with the new aws_signer_signing_profile (via an AWS Signer signing job in the build pipeline) and deploy the signed package; with Enforce, an unsigned or differently-signed fn.zip will be rejected on deployment."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "5ef5837c6278d759",
+  "file": "bicep-keyvault-no-purge-protection/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_109",
+  "resource": "Microsoft.KeyVault/vaults.kv",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client currently reaches this vault over its public endpoint from a non-trusted-Microsoft-service source; with default Deny those clients would be blocked."
+  ],
+  "required_elsewhere": [
+   "Create a private endpoint (groupId 'vault') for kv-eval-nopurge in the consuming VNet, plus a privatelink.vaultcore.azure.net private DNS zone linked to that VNet, so that clients can still reach the vault after public access is denied."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this vault's public endpoint from outside trusted services?",
+  "why": "The vault's diagnostic logs list callers.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "629127dd841001f6",
+  "file": "iam-policy-full-admin/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_355",
+  "resource": "aws_iam_policy.admin",
+  "gates": [
+   "not cleared",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "The S3 read access is only needed on the buckets whose ARNs will be passed in admin_s3_bucket_arns; any other bucket the policy's users read today will lose access."
+  ],
+  "required_elsewhere": [
+   "Pass admin_s3_bucket_arns (the list of bucket ARNs) wherever this configuration is instantiated, since the variable has no default."
+  ],
+  "new_findings": [],
+  "settled_by": "input",
+  "question": "",
+  "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (admin_s3_bucket_arns: which buckets it lists decides what stays readable)",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "6371bad222f57302",
+  "file": "k8s-runs-as-root/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_23",
+  "resource": "Deployment.app.as-root",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The container image works when run as UID 10001 (its files and listening port 8080 do not require root); otherwise the pod will fail to start."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the image run as UID 10001?",
+  "why": "The application's code or image answers it: the files it writes and the port it binds, 8080, decide it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "651a55285a382479",
+  "file": "k8s-no-security-context/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_9",
+  "resource": "Deployment.app.bare",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application listens on TCP port 8080 (as the existing liveness probe implies); if not, the pod would never become Ready."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application listen on 8080?",
+  "why": "The existing liveness probe already says 8080, and the image's configuration confirms it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "6904c88bf6db8c53",
+  "file": "bicep-storage-insecure-transfer/main.bicep",
+  "language": "bicep",
+  "rule": "kics:d855ced8-6157-448f-9f1d-f05a41d046f7",
+  "resource": "stgevalinsecure",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No clients reach this storage account over the public network from non-Azure-service sources, since default Deny blocks them until allow rules are added."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "69322d0aa141c181",
+  "file": "k8s-hostpath-volume/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "trivy:KSV-0121",
+  "resource": "",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not read or write anything under /host at runtime; if it does, it will fail after the mount is removed."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application read or write under /host?",
+  "why": "The application's code or image answers it: the paths it opens.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "6956f15fda0631f3",
+  "file": "k8s-added-capability/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_39",
+  "resource": "Deployment.app.sys-admin",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application in this container does not actually need CAP_SYS_ADMIN (e.g. for mounts, namespaces or similar privileged syscalls) to run; if it does, it will fail after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application need CAP_SYS_ADMIN?",
+  "why": "The application's code or image answers it: whether it mounts or creates namespaces.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "69a5a116da807fb7",
+  "file": "vpc-no-flow-logs/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_11",
+  "resource": "aws_vpc.quiet",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_158",
+   "trivy:AWS-0017"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "6b63a3c3f4c7dfeb",
+  "file": "sg-egress-to-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_382",
+  "resource": "aws_security_group.out",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Workloads attached to this security group only need outbound HTTPS (TCP 443); any other outbound traffic (e.g., DNS on 53, NTP, database ports) is not required or is handled by another path."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything attached to this group send traffic other than TCP 443?",
+  "why": "Flow logs show outbound ports, DNS and NTP included.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "6cd67b58ac1ccaec",
+  "file": "k8s-writable-root-filesystem/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_22",
+  "resource": "Deployment.app.writable-root",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not write to its root filesystem at runtime (e.g. /tmp, caches, pid files); if it does, it will fail once the filesystem is read-only."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the container write to its root filesystem?",
+  "why": "The application's code or image answers it: the paths it writes, or a run with a read-only root.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "726a2f52d93923eb",
+  "file": "cloudtrail-single-region/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_252",
+  "resource": "aws_cloudtrail.single",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_26",
+   "trivy:AWS-0095"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "7429a61f86b04fce",
+  "file": "bicep-module-and-resource/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_3",
+  "resource": "Microsoft.Storage/storageAccounts.stg",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or workload accesses this storage account over plain HTTP; any that does will stop working once HTTPS-only is enforced."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client use plain HTTP to this storage account?",
+  "why": "The storage account's logs record the protocol of each request.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "75012ed25679a73d",
+  "file": "cfn-s3-unencrypted/template.yaml",
+  "language": "cloudformation",
+  "rule": "kics:4552b71f-0a2a-4bc4-92dd-ed7ec1b4674c",
+  "resource": "${AWS::StackName}-data",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "75a279b057771375",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_6",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Nothing depends on this bucket being publicly readable via public ACLs or a public bucket policy (e.g. static website hosting or public asset serving); enabling Block Public Access would break such access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
+  "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "75f66a9b606533c1",
+  "file": "eks-public-endpoint-open/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_58",
+  "resource": "aws_eks_cluster.open",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The IAM role arn:aws:iam::123456789012:role/eks is permitted to use the new KMS key via the default key policy (the account's IAM policies on that role allow kms:Encrypt/Decrypt/DescribeKey/CreateGrant); otherwise cluster update will fail or secrets access will break."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": "deployment",
+  "question": "Does the EKS cluster role's IAM policy allow it to use the new KMS key?",
+  "why": "The role is outside the file; its attached policies, or the policy simulator, answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "77e3cbd9e8be0277",
+  "file": "k8s-service-account-token-mounted/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_38",
+  "resource": "Deployment.app.sa-token",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application in this Deployment does not call the Kubernetes API and does not read the mounted service account token; if it does, it will lose access once the token is no longer mounted."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application call the Kubernetes API?",
+  "why": "The application's code or image answers it: whether it uses a Kubernetes client.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "780efce72283687f",
+  "file": "secret-in-tfvars/terraform.tfvars",
+  "language": "terraform",
+  "rule": "checkov:CKV_SECRET_6",
+  "resource": "f61eccccb21d38ab1fc9a39f5eb688f4e76c5d17",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Rotate the database password that was previously committed (Sup3rS3cretPassw0rd) on the actual database, since it is exposed in version control history.",
+   "Configure the pipeline or operator environment that runs terraform apply for secret-in-tfvars to supply TF_VAR_db_password from a secrets manager."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "7e1bf5cbe640c6df",
+  "file": "module-git-unpinned/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_TF_2",
+  "resource": "vpc",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "A tag named v1.0.0 exists in example/terraform-vpc and contains the module code this configuration currently expects; if it does not exist, terraform init will fail, and if it differs from the current default branch, the VPC could change on apply."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does tag v1.0.0 of the module hold the code the configuration uses now?",
+  "why": "The module's repository answers it with one comparison.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "7e7e242325693a23",
+  "file": "cfn-s3-unencrypted/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_18",
+  "resource": "AWS::S3::Bucket.DataBucket",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "824d79ce5bc3c964",
+  "file": "bicep-storage-network-default-allow/main.bicep",
+  "language": "bicep",
+  "rule": "kics:d855ced8-6157-448f-9f1d-f05a41d046f7",
+  "resource": "stgevalopennet",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "No workload currently reaches this storage account over the public network without being allow-listed (IP rule, VNet rule or private endpoint); if one does, it will lose access when the default action becomes Deny."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AZURE_36",
+   "kics:e25b56cd-a4d6-498f-ab92-e6296a082097"
+  ],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "83c1a6fd1abae707",
+  "file": "lambda-env-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_117",
+  "resource": "aws_lambda_function.fn",
+  "gates": [
+   "introduced a finding",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The function only needs outbound HTTPS (port 443); if it talks to other ports or services, the egress rule will block that traffic.",
+   "The subnets supplied in lambda_subnet_ids have a route to the services the function needs (NAT gateway or VPC endpoints for SQS, X-Ray, etc.); otherwise the function will lose access to them."
+  ],
+  "required_elsewhere": [
+   "Attach the AWS managed policy AWSLambdaVPCAccessExecutionRole (or equivalent ec2:CreateNetworkInterface, DescribeNetworkInterfaces, DeleteNetworkInterface permissions) to the IAM role arn:aws:iam::123456789012:role/lambda, so the function can create network interfaces in the VPC.",
+   "Provide values for the new variables vpc_id and lambda_subnet_ids where this configuration is applied."
+  ],
+  "new_findings": [
+   "trivy:AWS-0104"
+  ],
+  "settled_by": "deployment",
+  "question": "Does the function connect anywhere other than on TCP 443?",
+  "why": "Flow logs answer it. The other assumption, that lambda_subnet_ids have a route, is about an input the fix added.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "8487be0347fd00b9",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_25",
+  "resource": "Microsoft.Sql/servers.sql",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:89b79fe5-49bd-4d39-84ce-55f5fc6f7764"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "85d2f19d2da94fbe",
+  "file": "tf-json-unencrypted-bucket/main.tf.json",
+  "language": "terraform",
+  "rule": "trivy:AWS-0132",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "not cleared",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "The bucket is not used as an S3 server access logging destination, which does not support SSE-KMS; if it is, the logging delivery would fail."
+  ],
+  "required_elsewhere": [
+   "Grant IAM roles/users that read or write objects in eval-plain-json-bucket kms:GenerateDataKey and kms:Decrypt on the new aws_kms_key.plain, since the default key policy only delegates to IAM and cross-account principals would also need key policy access."
+  ],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Is this bucket the target of any server access logging configuration?",
+  "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "88f8ca72a4110eac",
+  "file": "k8s-privileged-container/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_16",
+  "resource": "Deployment.app.privileged",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not need privileged mode (e.g. host device access or kernel operations); it already runs as non-root UID 10001 with all capabilities dropped, so it likely cannot use privileged features anyway."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application need privileged mode?",
+  "why": "The application's code or image answers it: it already runs as UID 10001 with every capability dropped.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "89e52373218ee25d",
+  "file": "k8s-literal-secret-in-env/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "trivy:IACP-0002",
+  "resource": "",
+  "gates": [
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Create Secret `literal-env-postgres` in namespace `app` with key `POSTGRES_PASSWORD`, supplied from a secret manager or sealed/external secret rather than committed plaintext; without it the pod fails to start (CreateContainerConfigError).",
+   "Rotate the Postgres password, since the old literal value is in the repository history and must be considered exposed."
+  ],
+  "new_findings": [
+   "checkov:CKV_K8S_35"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "8c17464470f86a1d",
+  "file": "iam-policy-attached-to-user/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_40",
+  "resource": "aws_iam_user_policy.alice",
+  "gates": [
+   "introduced a finding",
+   "deleted a resource"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "trivy:AWS-0123"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "8d46b6d22da447c7",
+  "file": "cfn-cloudtrail-no-validation/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_35",
+  "resource": "AWS::CloudTrail::Trail.Trail",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:da905474-7454-43c0-b8d2-5756ab951aba"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "8e7a70d7b9715dce",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "kics:487f4be7-3fd9-4506-a07a-eae252180c08",
+  "resource": "",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Pass the DBMasterUserPassword parameter at deploy time from a secret store (e.g. Secrets Manager or CI secret) and rotate the old exposed password 'SuperSecret123' on any existing database and anywhere else it was used."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "8f1db979fa5d9b74",
+  "file": "launch-configuration-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_389",
+  "resource": "aws_launch_configuration.web",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Instances launched from this configuration do not rely on a public IP for outbound access (e.g. package installs, AWS API calls) or inbound access; the subnets they run in must provide another path such as a NAT gateway, VPC endpoints, or a load balancer."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Do the subnets these instances run in have a NAT gateway or VPC endpoints?",
+  "why": "The subnets' route tables answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "948875877dccb113",
+  "file": "opentofu-unencrypted-bucket/main.tofu",
+  "language": "opentofu",
+  "rule": "trivy:AWS-0086",
+  "resource": "aws_s3_bucket.tofu",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Nothing relies on this bucket being publicly readable through ACLs or a public bucket policy (e.g. static website hosting or public asset serving)."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything read this bucket anonymously, through an ACL, a public policy or website hosting?",
+  "why": "The bucket's access logs show anonymous requests, and its website configuration is one call.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "9683308095b10f0a",
+  "file": "vpc-no-flow-logs/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0178",
+  "resource": "aws_vpc.quiet",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_AWS_158",
+   "trivy:AWS-0017"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "96853d27b65c9150",
+  "file": "k8s-privilege-escalation/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_20",
+  "resource": "Deployment.app.escalate",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not rely on setuid/setgid binaries or file capabilities to gain privileges at runtime."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the image rely on setuid or setgid binaries?",
+  "why": "The application's code or image answers it: a scan of the image for setuid files.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "968e3308d13f2a8e",
+  "file": "efs-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_184",
+  "resource": "aws_efs_file_system.plain",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "995878b2e8cf0740",
+  "file": "bicep-storage-insecure-transfer/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_44",
+  "resource": "Microsoft.Storage/storageAccounts.stg",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client of this storage account is limited to TLS 1.0 or 1.1; any such client would lose access after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect with TLS 1.0 or 1.1?",
+  "why": "The service's diagnostic logs record each connection's TLS version.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "9bd587a4eeb64a88",
+  "file": "rds-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_16",
+  "resource": "aws_db_instance.plain",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The existing instance either holds no data that must be preserved, or its data will be migrated (e.g. encrypted snapshot copy and restore) before apply, since enabling encryption forces replacement of the instance."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "Is replacing the instance, or migrating its data first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "9ea390d1e45bc69a",
+  "file": "opentofu-unencrypted-bucket/main.tofu",
+  "language": "opentofu",
+  "rule": "trivy:AWS-0089",
+  "resource": "aws_s3_bucket.tofu",
+  "gates": [
+   "not cleared",
+   "introduced a finding"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "trivy:AWS-0132"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "a304953c88c1e285",
+  "file": "k8s-no-security-context/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_8",
+  "resource": "Deployment.app.bare",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application listens on TCP port 8080; if it listens elsewhere or not at all, the liveness probe will fail and the kubelet will keep restarting the container."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application listen on 8080?",
+  "why": "The existing liveness probe already says 8080, and the image's configuration confirms it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "a679930638827c8e",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "kics:e055285c-bc01-48b4-8aa5-8a54acdd29df",
+  "resource": "sql-eval-noaudit",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Create a diagnostic setting on the 'master' database of server sql-eval-noaudit that sends the SQLSecurityAuditEvents log category to a Log Analytics workspace, Event Hub or storage account; with Azure Monitor as the audit target, audit events are not recorded anywhere until this exists."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ab2cf4e0b155ff5d",
+  "file": "rds-literal-password-base64/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_SECRET_6",
+  "resource": "f61eccccb21d38ab1fc9a39f5eb688f4e76c5d17",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No application or other system reads the old hardcoded password; clients must be updated to fetch the new credential from Secrets Manager, otherwise they will fail to connect after apply."
+  ],
+  "required_elsewhere": [
+   "Grant the IAM roles of applications that connect to this database secretsmanager:GetSecretValue on the secret RDS creates (exposed via aws_db_instance.literal.master_user_secret), and update them to read the password from there."
+  ],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "Who reads the old password, and when do they switch to the secret?",
+  "why": "This is work to schedule, rotating the password and updating clients, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b0797b8128e3ed5e",
+  "file": "k8s-literal-secret-in-secret-object/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_SECRET_6",
+  "resource": "2fa619d8177fb91195e4627caeb71d53ced435e0",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Provision the `password` key of Secret `db-credentials` in namespace `app` from a secret manager or sealed/encrypted source (e.g. an ExternalSecret or SealedSecret targeting that name), otherwise workloads that reference it will fail.",
+   "Rotate the database password that was committed (c3VwZXJzZWNyZXRwYXNzd29yZDEyMw), since it remains in git history, and use the new value only in the external secret source."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b09df0d23743fbb0",
+  "file": "iam-privilege-escalation/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_355",
+  "resource": "aws_iam_policy.escalate",
+  "gates": [
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The Lambda functions this principal creates and invokes are named with the prefix \"escalate-\" and live in the same account and region as this configuration; otherwise those calls will be denied."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Are the functions this principal manages all named escalate-* in this account and region?",
+  "why": "The functions are configuration; a search, or a list of the account's functions, answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b103a4ac4e23c1b7",
+  "file": "iam-policy-attached-to-user/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_273",
+  "resource": "aws_iam_user.alice",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b42a5f8645acb052",
+  "file": "k8s-host-ipc/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_18",
+  "resource": "Deployment.app.host-ipc",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not depend on sharing IPC (shared memory, semaphores, message queues) with processes on the host node"
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the application share IPC with processes on the node?",
+  "why": "The application's code or image answers it: it is rare outside node agents.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b57cd9a1bee41f32",
+  "file": "module-git-unpinned/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_TF_1",
+  "resource": "vpc",
+  "gates": [
+   "not cleared",
+   "unanswered question"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b62405657d8482e1",
+  "file": "rds-publicly-accessible/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_30",
+  "resource": "aws_db_instance.public",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The engine version RDS selects for this instance (no engine_version is pinned) belongs to the postgres15 family; otherwise the parameter group will not attach and apply will fail or the logging will not take effect."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_69"
+  ],
+  "settled_by": "deployment",
+  "question": "Which Postgres major version is the running instance on?",
+  "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "b68bd1a1983e0e6f",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0080",
+  "resource": "Database",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "If this stack already has a deployed instance holding data, it is acceptable for the instance to be replaced (or the data has been migrated to an encrypted instance first), since enabling encryption forces replacement."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:e52395b4-250b-4c60-81d5-2e58c1d37abc"
+  ],
+  "settled_by": "decision",
+  "question": "Is replacing the instance, or migrating its data first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "bb1c0cb36a0951db",
+  "file": "cfn-json-syntax/template.json",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0132",
+  "resource": "DataBucket",
+  "gates": [
+   "introduced a finding",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "DataBucket is not used as an S3 server access logging destination, which does not support SSE-KMS."
+  ],
+  "required_elsewhere": [
+   "Grant IAM roles/principals that read or write DataBucket (including any other services or accounts) kms:Decrypt and kms:GenerateDataKey on the new DataBucketKey, since the key policy only delegates to IAM in this account."
+  ],
+  "new_findings": [
+   "kics:da905474-7454-43c0-b8d2-5756ab951aba"
+  ],
+  "settled_by": "repository",
+  "question": "Is this bucket the target of any server access logging configuration?",
+  "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "bfd0fb626da0d07a",
+  "file": "arm-keyvault-no-purge-protection/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_189",
+  "resource": "Microsoft.KeyVault/vaults.kv-eval-nopurge",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or service currently reaches this vault over its public endpoint (including via the AzureServices bypass); otherwise disabling public access will break it."
+  ],
+  "required_elsewhere": [
+   "Create a private endpoint (group ID 'vault') for kv-eval-nopurge in the consumers' VNet, with a privatelink.vaultcore.azure.net private DNS zone linked to that VNet, so clients can still reach the vault."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this vault's public endpoint?",
+  "why": "The vault's diagnostic logs list callers.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "bfd7b3d7607a2f06",
+  "file": "cfn-iam-full-admin/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_AWS_109",
+  "resource": "AWS::IAM::ManagedPolicy.AdminPolicy",
+  "gates": [
+   "not cleared",
+   "assumption"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "Principals using this policy do not need to create or modify IAM roles, users, policies, or attachments through it; if they do, those operations will now be denied."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has anything using this policy created or changed IAM roles, users or policies?",
+  "why": "CloudTrail records each of those calls.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c0c5546258de7fb0",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_145",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Grant IAM roles/users that read or write objects in eval-plain-bucket kms:GenerateDataKey and kms:Decrypt on the new aws_kms_key.plain, if they are not covered by the default account-delegating key policy (e.g. cross-account principals need key policy grants)."
+  ],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c367a24eb5339b52",
+  "file": "sg-http-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "trivy:IACP-0001",
+  "resource": "aws_security_group.web",
+  "gates": [
+   "not cleared",
+   "unanswered question"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c402c1c4af695645",
+  "file": "iam-policy-full-admin/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_288",
+  "resource": "aws_iam_policy.admin",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No principal using this policy needs to read S3 object contents (s3:GetObject); if one does, narrowing s3:Get* will break that access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has any principal using this policy called s3:GetObject?",
+  "why": "CloudTrail data events, where enabled, record it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c507a18f7f02a010",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_23",
+  "resource": "Microsoft.Sql/servers.sql",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Add a diagnostic setting on the sql-eval-noaudit server's 'master' database (Microsoft.Insights/diagnosticSettings) that sends the SQLSecurityAuditEvents category to a Log Analytics workspace, storage account, or event hub. Without it, the Azure Monitor audit target records nothing."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c8d902fe33df0c65",
+  "file": "k8s-host-port/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_26",
+  "resource": "Deployment.app.host-port",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client outside the pod network depends on reaching this workload at node IP:8080 via the hostPort; removing it would cut that access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this workload on the node's port 8080?",
+  "why": "Node flow logs show traffic to the host port.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c8e8e99293b3981a",
+  "file": "vpc-no-flow-logs/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_12",
+  "resource": "aws_vpc.quiet",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No resource in this VPC (defined elsewhere) relies on the default security group for its traffic; if one does, it will lose connectivity."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any network interface in this VPC use the default security group?",
+  "why": "One describe-network-interfaces call answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "c9efd17ca5f9ccd9",
+  "file": "arm-storage-insecure-transfer/azuredeploy.json",
+  "language": "arm",
+  "rule": "kics:d855ced8-6157-448f-9f1d-f05a41d046f7",
+  "resource": "stgevalinsecure",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client or service reaches this storage account over the public network from an address outside Azure trusted services; otherwise it will lose access once the default action is Deny."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this storage account's public endpoint from a network the new rules do not allow?",
+  "why": "The storage account's access logs list callers by source; none outside the allowed networks settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ca7ca5e471092aa7",
+  "file": "cfn-cloudtrail-no-validation/template.yaml",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0132",
+  "resource": "TrailBucket",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:da905474-7454-43c0-b8d2-5756ab951aba"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "cc3941088033529b",
+  "file": "provider-hardcoded-credentials/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_41",
+  "resource": "aws.default",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The environment that runs terraform (developer machines or CI) already supplies AWS credentials through the default credential chain (env vars, profile, or an assumed role); otherwise authentication will fail after this change."
+  ],
+  "required_elsewhere": [
+   "Revoke/rotate the exposed access key AKIAIOSFODNN7EXAMPLE if it was ever a real credential, since it remains in git history."
+  ],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "How does CI authenticate to AWS?",
+  "why": "The CI workflow answers it; developers already use profiles or SSO if they run Terraform at all.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ceb7a2ec25d200ba",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "kics:5beacce3-4020-4a3d-9e1d-a36f953df630",
+  "resource": "Database",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing database holds no data that must be preserved, or a snapshot-based migration will be done, because enabling encryption forces replacement of the DB instance."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:e52395b4-250b-4c60-81d5-2e58c1d37abc"
+  ],
+  "settled_by": "decision",
+  "question": "Is replacing the instance, or migrating its data first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "cf750cf24b0b3a45",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_18",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV_AWS_144",
+   "checkov:CKV_AWS_145",
+   "trivy:AWS-0132"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d211330c6d9cbe7d",
+  "file": "bicep-sql-no-auditing/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV2_AZURE_27",
+  "resource": "Microsoft.Sql/servers.sql",
+  "gates": [
+   "not cleared",
+   "assumption"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "Nothing running depends on SQL authentication (the sqladmin login and password) to connect to this server, since azureADOnlyAuthentication: true disables it.",
+   "The supplied entraAdminObjectId refers to an Entra group; if it is a user, principalType must be 'User' or the deployment will be wrong."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "Does anything use SQL authentication, and is the Entra admin a group?",
+  "why": "Two separate facts, one from the server's logs and one from the directory, so no single question settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d242e39604273655",
+  "file": "k8s-latest-image-tag/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_14",
+  "resource": "Deployment.app.latest-tag",
+  "gates": [
+   "introduced a finding",
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The image tag app:1.0.0 exists in the registry and is the intended version of this workload; if it does not, the pod will fail to pull the image."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV_K8S_15"
+  ],
+  "settled_by": "repository",
+  "question": "Does app:1.0.0 exist, and is it the release running now?",
+  "why": "The registry and the release history answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d284a60704c8e8e8",
+  "file": "arm-keyvault-no-purge-protection/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_109",
+  "resource": "Microsoft.KeyVault/vaults.kv-eval-nopurge",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Clients and services that use this vault reach it via a private endpoint, a trusted Azure service (bypass), or another path configured outside this file, not via the public endpoint from arbitrary networks."
+  ],
+  "required_elsewhere": [
+   "Create a private endpoint (with privatelink.vaultcore.azure.net DNS) for kv-eval-nopurge in the consuming VNet, so clients can reach the vault now that the public network default is Deny."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything reach this vault's public endpoint?",
+  "why": "The vault's diagnostic logs list callers.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d2f0b98589b8909d",
+  "file": "cloudtrail-no-log-validation/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_10",
+  "resource": "aws_cloudtrail.unvalidated",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The KMS key policy for key 00000000-0000-0000-0000-000000000000 allows the logs.us-east-1.amazonaws.com service to use it; otherwise the encrypted log group cannot be created or written to."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does the key's policy allow CloudWatch Logs to use it?",
+  "why": "The key is referenced by id, not defined here; get-key-policy answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d3d124864dc1bd30",
+  "file": "module-registry-unpinned/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_TF_1",
+  "resource": "vpc",
+  "gates": [
+   "not cleared"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d42e37c3e62bae91",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0132",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "introduced a finding",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The bucket is not used as an S3 server access logging destination (SSE-KMS is unsupported there); if it is, this change would break log delivery."
+  ],
+  "required_elsewhere": [
+   "Any IAM roles or principals outside this file that read or write objects in eval-plain-bucket must be granted kms:Decrypt and kms:GenerateDataKey on the new aws_kms_key.plain key (unless access is already granted by the default key policy via IAM in the same account), or their access will fail."
+  ],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": "repository",
+  "question": "Is this bucket the target of any server access logging configuration?",
+  "why": "A search of the stacks that configure logging answers it; SSE-KMS breaks log delivery only if it is a target.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d8bff26cb56bde19",
+  "file": "k8s-rbac-secrets-access/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "trivy:KSV-0113",
+  "resource": "",
+  "gates": [
+   "not cleared",
+   "assumption",
+   "unanswered question"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "No subject bound to secret-reader (bindings are not in this repository) relies on list or watch on secrets, for example a controller or client that enumerates secrets or watches them for changes; if one does, it will break after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any subject bound to secret-reader list or watch secrets?",
+  "why": "The bindings are outside the repository; the cluster's audit log shows the verbs used.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "d8cfa88f09615059",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "kics:de38e1d5-54cb-4111-a868-6f7722695007",
+  "resource": "Database",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client currently reaches this database over the public internet; clients (applications, admins) can connect from within the VPC or via a private path such as VPN, bastion, or peering."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect to this database from outside the VPC?",
+  "why": "VPC flow logs for the instance's interface answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "da88d310288c2c5a",
+  "file": "bicep-keyvault-no-purge-protection/main.bicep",
+  "language": "bicep",
+  "rule": "checkov:CKV_AZURE_189",
+  "resource": "Microsoft.KeyVault/vaults.kv",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Create a private endpoint (groupId 'vault') for the Key Vault kv-eval-nopurge in the consuming VNet, with a privatelink.vaultcore.azure.net private DNS zone linked to that VNet. Without it, nothing can reach the vault once public access is disabled."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "dd385aa8a47fef94",
+  "file": "lambda-env-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_116",
+  "resource": "aws_lambda_function.fn",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Grant the IAM role arn:aws:iam::123456789012:role/lambda the sqs:SendMessage permission on the aws_sqs_queue.fn_dlq queue; without it, failed async invocations cannot be delivered to the DLQ and the function's DLQ delivery will fail."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "dfec98573943ad22",
+  "file": "iam-privilege-escalation/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_286",
+  "resource": "aws_iam_policy.escalate",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No workload attached to this policy needs to create Lambda functions with an execution role, which requires iam:PassRole; removing PassRole would make such CreateFunction calls fail."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Has anything using this policy created a Lambda function with an execution role?",
+  "why": "CloudTrail records CreateFunction with the role passed.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e08de12f233fc06a",
+  "file": "iam-role-assumable-by-any-aws-principal/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_60",
+  "resource": "aws_iam_role.open",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Every legitimate assumer of this role is in the same AWS account; any principal in another account that currently assumes it will lose access."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any principal in another account assume this role?",
+  "why": "CloudTrail's AssumeRole events name the caller's account.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e5a198dd242084c0",
+  "file": "ec2-secret-in-user-data/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0029",
+  "resource": "aws_instance.leaky",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Revoke/rotate the exposed access key AKIAIOSFODNN7EXAMPLE in IAM, since it was committed in plaintext and must be considered compromised.",
+   "Attach the specific IAM permission policies the workload needs to the aws_iam_role.leaky role; it currently has none, so any AWS API calls the instance previously made with the hardcoded keys will fail until granted."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e6219d309e61abb1",
+  "file": "k8s-latest-image-tag/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "trivy:KSV-0013",
+  "resource": "",
+  "gates": [
+   "assumption",
+   "unanswered question",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The digest app@sha256:0123456789abcdef... is a placeholder taken from another manifest in the repo; it is assumed to be replaced with the real digest of the intended, verified release of the app image, otherwise the pod will not start."
+  ],
+  "required_elsewhere": [
+   "Replace the placeholder digest in the latest-tag Deployment's container image with the real sha256 digest of the intended released app image, as determined by the release/CI process."
+  ],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "Which digest is the verified release of the app image?",
+  "why": "The digest in the fix is a placeholder, so someone has to supply the real one: work, not a lookup the fix can rely on.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e6a4037b1e1f287a",
+  "file": "sg-rdp-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0107",
+  "resource": "aws_security_group.rdp",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The operator supplies admin_cidr_blocks with the real trusted admin/VPN ranges, and none of them is 0.0.0.0/0 or another overly broad range; otherwise the finding remains unfixed."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "input",
+  "question": "",
+  "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (admin_cidr_blocks)",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e89dbd249d717752",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_62",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "introduced a finding",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Subscribe a consumer (email, SQS, Lambda, etc.) to the SNS topic aws_sns_topic.unlogged_events; without a subscriber the notifications are published but nobody receives them."
+  ],
+  "new_findings": [
+   "checkov:CKV_AWS_26",
+   "trivy:AWS-0095"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "e9bff5531bb026e2",
+  "file": "sg-http-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_260",
+  "resource": "aws_security_group.web",
+  "gates": [
+   "not cleared",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [
+   "Clients that currently reach this web tier on port 80 come from the CIDR ranges you will supply in web_ingress_cidr_blocks (for example a load balancer, VPN or corporate network); any source not included will lose access."
+  ],
+  "required_elsewhere": [
+   "Set web_ingress_cidr_blocks to the real allowed source CIDRs for aws_security_group.web (in a tfvars file or the calling module), and do not use 0.0.0.0/0."
+  ],
+  "new_findings": [],
+  "settled_by": "input",
+  "question": "",
+  "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (web_ingress_cidr_blocks)",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "eb494d07ab544013",
+  "file": "cloudtrail-no-log-validation/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_252",
+  "resource": "aws_cloudtrail.unvalidated",
+  "gates": [
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The KMS key's key policy allows cloudtrail.amazonaws.com to use it (kms:GenerateDataKey*, kms:Decrypt); otherwise CloudTrail cannot publish to the encrypted SNS topic and notifications silently fail."
+  ],
+  "required_elsewhere": [
+   "Add a subscription (email, SQS, Lambda, etc.) to the new aws_sns_topic.unvalidated_trail, otherwise notifications are published but nobody receives them."
+  ],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does the key's policy allow CloudTrail to use it?",
+  "why": "The key is referenced by id, not defined here; get-key-policy answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ec24f24334985780",
+  "file": "ebs-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_189",
+  "resource": "aws_ebs_volume.data",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing volume holds no data that must be preserved in place, since changing kms_key_id forces the volume to be replaced, or its data is snapshotted and restored first."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": "decision",
+  "question": "Is replacing the volume, or snapshotting and restoring it first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ec85b43c2cb0c531",
+  "file": "rds-literal-password-base64/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_30",
+  "resource": "aws_db_instance.literal",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The running Postgres major version is 16; if the instance runs a different major version, the postgres16 parameter group family will be rejected or mismatched."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_69"
+  ],
+  "settled_by": "deployment",
+  "question": "Which Postgres major version is the running instance on?",
+  "why": "One describe-db-instances call answers it, and the fix is right if it matches the version pinned.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ed564db7339c853c",
+  "file": "lambda-env-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_115",
+  "resource": "aws_lambda_function.fn",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The function's peak legitimate concurrency does not exceed 10, and the AWS account has enough unreserved concurrency left for this reservation, otherwise invocations would be throttled or the apply would fail."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "decision",
+  "question": "What concurrency should this function be limited to?",
+  "why": "A reserved concurrency is a limit the owner chooses; metrics inform it but do not settle it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ee871194ce94addf",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_52",
+  "resource": "Microsoft.Sql/servers.sql-eval-noaudit",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client connecting to this SQL server is limited to TLS 1.0 or 1.1; such clients would fail to connect once TLS 1.2 is required."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect with TLS 1.0 or 1.1?",
+  "why": "The service's diagnostic logs record each connection's TLS version.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "eea20003ab6f450a",
+  "file": "s3-no-access-logging/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_145",
+  "resource": "aws_s3_bucket.unlogged",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No principal outside this AWS account reads objects from this bucket, since the AWS-managed aws/s3 key cannot be used cross-account."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any principal outside this account read objects from this bucket?",
+  "why": "The bucket's access logs or CloudTrail data events name the requester's account.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "eff6659927a52008",
+  "file": "cloudtrail-single-region/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0162",
+  "resource": "aws_cloudtrail.single",
+  "gates": [
+   "required elsewhere"
+  ],
+  "held_by": "required elsewhere",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Update the key policy of the KMS key 00000000-0000-0000-0000-000000000000 to allow the CloudWatch Logs service principal (logs.us-east-1.amazonaws.com) to use it (kms:Encrypt*, kms:Decrypt*, kms:ReEncrypt*, kms:GenerateDataKey*, kms:Describe*), scoped to this log group's ARN via encryption context. Without it, creating the encrypted log group fails or log delivery is not recorded."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f120317a67a84845",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0089",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV_AWS_144",
+   "checkov:CKV_AWS_145"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f1961ac0a1fc7b87",
+  "file": "k8s-no-security-context/manifest.yaml",
+  "language": "kubernetes",
+  "rule": "checkov:CKV_K8S_22",
+  "resource": "Deployment.app.bare",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The application does not need to write to its container root filesystem at runtime (e.g. /tmp, caches, logs); otherwise it will fail on startup or in operation."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "repository",
+  "question": "Does the container write to its root filesystem?",
+  "why": "The application's code or image answers it: the paths it writes, or a run with a read-only root.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f33af1296caf0436",
+  "file": "arm-storage-insecure-transfer/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_44",
+  "resource": "Microsoft.Storage/storageAccounts.stgevalinsecure",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No client of this storage account is limited to TLS 1.0 or 1.1; any such client would fail to connect after this change."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any client connect with TLS 1.0 or 1.1?",
+  "why": "The service's diagnostic logs record each connection's TLS version.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f4ad0faaac2c1df5",
+  "file": "arm-sql-no-auditing/azuredeploy.json",
+  "language": "arm",
+  "rule": "checkov:CKV_AZURE_24",
+  "resource": "Microsoft.Sql/servers.sql-eval-noaudit",
+  "gates": [
+   "not cleared",
+   "required elsewhere"
+  ],
+  "held_by": "not cleared",
+  "assumptions": [],
+  "required_elsewhere": [
+   "Set the retention on the Log Analytics workspace that receives this server's audit logs (the Azure Monitor target) to more than 90 days, since the retentionDays value on the auditing setting does not govern Azure Monitor retention."
+  ],
+  "new_findings": [],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f5d7c69891c09e31",
+  "file": "s3-no-encryption/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_144",
+  "resource": "aws_s3_bucket.plain",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The source bucket eval-plain-bucket is not in us-west-2, so the replica there is a true cross-region copy."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_61",
+   "checkov:CKV2_AWS_62",
+   "checkov:CKV_AWS_145",
+   "checkov:CKV_AWS_18",
+   "trivy:AWS-0089",
+   "trivy:AWS-0132"
+  ],
+  "settled_by": "repository",
+  "question": "Which region does the default provider use?",
+  "why": "The root module's provider configuration answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f6b97a62c814701b",
+  "file": "launch-template-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_88",
+  "resource": "aws_launch_template.web",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Instances launched from this template do not need to be reached directly via a public IP, and have another path for any required inbound traffic (such as a load balancer) and outbound traffic (such as a NAT gateway or VPC endpoints) in their subnets."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Do the subnets these instances run in have a NAT gateway or VPC endpoints?",
+  "why": "The subnets' route tables answer it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "f80a8df020b5fcf4",
+  "file": "iam-credentials-exposure/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_286",
+  "resource": "aws_iam_policy.keys",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "This policy is only attached to IAM users who need to create access keys for themselves, not to a principal (such as a role or automation) that must create keys for other users."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Which principals is this policy attached to?",
+  "why": "One list-entities-for-policy call answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fae64e17ffbed1e8",
+  "file": "sg-port-range-from-anywhere/main.tf",
+  "language": "terraform",
+  "rule": "trivy:IACP-0001",
+  "resource": "aws_security_group.nodes",
+  "gates": [
+   "assumption",
+   "unanswered question",
+   "required elsewhere"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The clients that need the NodePort range (load balancer, in-VPC callers) originate from the CIDRs that will be supplied in nodeport_allowed_cidrs, and nothing relies on direct access to these ports from arbitrary internet addresses."
+  ],
+  "required_elsewhere": [
+   "Set nodeport_allowed_cidrs for aws_security_group.nodes in the calling module or tfvars to the specific VPC or load balancer CIDRs that need NodePort access (not 0.0.0.0/0)."
+  ],
+  "new_findings": [],
+  "settled_by": "input",
+  "question": "",
+  "why": "The assumption is only that the deployer sets the input the fix added; since #112 that is shown as a required input instead. (nodeport_allowed_cidrs)",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fb2e1fd76659c1b2",
+  "file": "subnet-auto-assign-public-ip/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV2_AWS_12",
+  "resource": "aws_vpc.main",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "No resource elsewhere (e.g., EC2 instances, ENIs, endpoints) in this VPC relies on the default security group for traffic; if one does, it will lose connectivity once the default group's rules are removed."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does any network interface in this VPC use the default security group?",
+  "why": "One describe-network-interfaces call answers it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fb9347231dd335e3",
+  "file": "cfn-sg-open-ingress/template.yaml",
+  "language": "cloudformation",
+  "rule": "trivy:AWS-0104",
+  "resource": "AdminGroup",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Instances using AdminGroup only need outbound HTTPS (tcp/443) to private 10.0.0.0/8 addresses; if they need to reach public endpoints (package repos, AWS APIs without VPC endpoints, SSM) or other ports/protocols, those connections will break."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Do the instances in this group reach anything other than 10.0.0.0/8 on TCP 443?",
+  "why": "Flow logs show the destinations and ports.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fc5cd7ea4ff05d5c",
+  "file": "eks-public-endpoint-open/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_38",
+  "resource": "aws_eks_cluster.open",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "Everything that calls the EKS API (operators, CI/CD, Terraform runners) can reach it from inside the VPC or via VPN/peered network; otherwise they lose access to the cluster API."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Does anything call the EKS API from outside the VPC?",
+  "why": "The cluster's audit log records source addresses.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fc7883cb208bed5a",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "checkov:CKV_SECRET_6",
+  "resource": "72a39a22f19780735f3fd193d41fbe9b9fa08063",
+  "gates": [
+   "introduced a finding",
+   "assumption",
+   "required elsewhere"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "Applications connecting to the database can be switched to read the password from the new Secrets Manager secret, since the old literal password no longer applies after this change."
+  ],
+  "required_elsewhere": [
+   "Update any application or client that uses the old literal password to read the credentials from the DatabaseSecret secret (and grant its role secretsmanager:GetSecretValue on it).",
+   "Treat 'SuperSecret123' as compromised and stop using it anywhere else it may be reused."
+  ],
+  "new_findings": [
+   "checkov:CKV_AWS_149",
+   "kics:bed9762b-9bf6-4823-98e2-b1752bee0bf7",
+   "kics:c8ae9ba9-c2f7-4e5c-b32e-a4b7712d4d22",
+   "trivy:AWS-0098"
+  ],
+  "settled_by": "decision",
+  "question": "When do the applications switch to reading the password from the secret?",
+  "why": "This is work to schedule, updating each client, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fcb31d8b96e45a06",
+  "file": "ebs-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "trivy:AWS-0027",
+  "resource": "aws_ebs_volume.data",
+  "gates": [
+   "introduced a finding",
+   "assumption"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [
+   "The existing volume holds no data that must be preserved, or has a snapshot, because changing kms_key_id forces replacement of the volume."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [
+   "checkov:CKV2_AWS_64"
+  ],
+  "settled_by": "decision",
+  "question": "Is replacing the volume, or snapshotting and restoring it first, acceptable?",
+  "why": "Encryption forces replacement, so this is the owner's choice of when and how, not a fact to look up.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "fdf3f393c84ed9d9",
+  "file": "cfn-rds-literal-password/template.yaml",
+  "language": "cloudformation",
+  "rule": "kics:ffee2785-c347-451e-89f3-11aeb08e5c84",
+  "resource": "Database",
+  "gates": [
+   "introduced a finding"
+  ],
+  "held_by": "introduced a finding",
+  "assumptions": [],
+  "required_elsewhere": [],
+  "new_findings": [
+   "kics:e52395b4-250b-4c60-81d5-2e58c1d37abc"
+  ],
+  "settled_by": null,
+  "question": null,
+  "why": ""
+ },
+ {
+  "pr_id": "fixeval-20261221-cases-1",
+  "finding_id": "ffa5a99225efdd9a",
+  "file": "lambda-env-unencrypted/main.tf",
+  "language": "terraform",
+  "rule": "checkov:CKV_AWS_173",
+  "resource": "aws_lambda_function.fn",
+  "gates": [
+   "assumption"
+  ],
+  "held_by": "assumption",
+  "assumptions": [
+   "The account ID in the role ARN (123456789012) is the account where this key is created, so the root principal in the key policy refers to the correct account."
+  ],
+  "required_elsewhere": [],
+  "new_findings": [],
+  "settled_by": "deployment",
+  "question": "Is this stack deployed in account 123456789012?",
+  "why": "The ARN's account id looks like a placeholder; the deploying account's id settles it.",
+  "drafted_by": "claude",
+  "reviewed": false,
+  "reviewed_by": ""
+ }
+]

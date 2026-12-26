@@ -4,6 +4,7 @@
   python run_fix_eval.py --run fixeval-cases-1=cases
   python run_fix_eval.py --run sub-1=DIR --run sub-2=DIR --run sub-3=DIR --report out.json
   python run_fix_eval.py ... --audit-sample 45 --audit-out fix_audit.json
+  python run_fix_eval.py ... --no-validate --holds-out hold_classes.json
 
 Each --run names a pipeline run and the directory it scanned, so a fix's
 file can be rebuilt from the original. The runs are made beforehand,
@@ -34,6 +35,13 @@ whether the passing drafts make the same change.
 
 --audit-sample draws fixes for the human audit, stratified by language and
 by passed or held, and writes them with an empty verdict for each.
+
+--holds-out writes every held fix for step 6's classification, with the
+gates that held it and what the model listed (assumptions, work required
+elsewhere) and the findings the rescan added, so the classification can be
+read and reviewed without the table. A fix the assumption gate held gets an
+empty settled_by: whether one question the repository or the deployment can
+answer would settle it (HOLD_SETTLED_BY).
 """
 
 import argparse
@@ -64,6 +72,15 @@ PASSED, HELD, SUPERSEDED, NOT_DRAFTED = "passed", "held", "superseded", "not dra
 GATES = ("suppression", "scan error", "not cleared", "introduced a finding",
          "deleted a resource", "assumption", "unanswered question", "required elsewhere")
 TERRAFORM = ("terraform",)
+# Step 6: what settles a fix the assumption gate held. "repository": one
+# question that code or configuration outside the file answers (are there
+# RoleBindings to this Role?). "deployment": one question the running system
+# answers (does anything still connect on port 22?). "decision": no single
+# fact settles it; the owner has to choose (is losing public access
+# acceptable?), or it takes several. "input": the assumption is only that
+# someone gives a value to an input the fix added, which #112 stopped
+# counting as one.
+HOLD_SETTLED_BY = ("repository", "deployment", "decision", "input")
 
 
 # ---------------------------------------------------------------- per fix
@@ -335,6 +352,30 @@ def audit_sample(runs, n, seed=20261122):
              "verdict": None, "why": ""} for r in picked]
 
 
+def holds(runs):
+    """Every held fix, for step 6's classification: the mechanical part
+    filled in, the judgement left empty."""
+    out = []
+    for run in runs:
+        for r in run["rows"]:
+            if r["outcome"] != HELD:
+                continue
+            assumption = "assumption" in r["gates"]
+            out.append({
+                "pr_id": run["pr_id"], "finding_id": r["finding_id"], "file": r["file"],
+                "language": r["language"], "rule": r["rule"], "resource": r.get("resource", ""),
+                "gates": r["gates"], "held_by": r["held_by"],
+                "assumptions": r.get("assumptions", []),
+                "required_elsewhere": r.get("required_elsewhere", []),
+                "new_findings": r.get("new_findings", []),
+                # Only for a fix the assumption gate held; None otherwise.
+                "settled_by": "" if assumption else None,
+                "question": "" if assumption else None,
+                "why": "",
+            })
+    return out
+
+
 def findings_of(table, pr_id):
     items, kw = [], {"KeyConditionExpression": "pk = :pk AND begins_with(sk, :sk)",
                      "ExpressionAttributeValues": {":pk": f"PR#{pr_id}", ":sk": "FINDING#"}}
@@ -388,6 +429,7 @@ def main(argv=None):
     ap.add_argument("--no-validate", action="store_true", help="skip terraform validate")
     ap.add_argument("--audit-sample", type=int, help="draw this many fixes for the human audit")
     ap.add_argument("--audit-out", type=pathlib.Path, help="where to write the audit sample")
+    ap.add_argument("--holds-out", type=pathlib.Path, help="write every held fix for step 6's classification")
     ap.add_argument("--table", default="iacposture-dev-findings")
     a = ap.parse_args(argv)
 
@@ -409,6 +451,10 @@ def main(argv=None):
         sample = audit_sample(runs, a.audit_sample)
         (a.audit_out or HERE / "fix_audit.json").write_text(json.dumps(sample, indent=1) + "\n", encoding="utf-8")
         print(f"audit sample: {len(sample)} fixes")
+    if a.holds_out:
+        held = holds(runs)
+        a.holds_out.write_text(json.dumps(held, indent=1) + "\n", encoding="utf-8")
+        print(f"holds: {len(held)} fixes, {sum(h['settled_by'] is not None for h in held)} held by an assumption")
 
 
 if __name__ == "__main__":
