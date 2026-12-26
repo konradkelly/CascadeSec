@@ -13,13 +13,13 @@
   "sg-ssh-from-anywhere"
  ],
  "made": {
-  "date": "2026-12-21",
-  "commit": "ae112a2",
-  "note": "After C11 (#105), CloudFormation resource names (#106) and severity-first drafting (#110): main ae112a2, drift.py none before the run.",
+  "date": "2026-12-24",
+  "commit": "6fda3f0",
+  "note": "after #112/#113: required_inputs, moved rules, JSON layout",
   "pr_ids": [
-   "regress-20261221-1411-1",
-   "regress-20261221-1411-2",
-   "regress-20261221-1411-3"
+   "regress-20261224-1406-1",
+   "regress-20261224-1406-2",
+   "regress-20261224-1406-3"
   ],
   "remediation_models": [
    "claude-sonnet-5-5"
@@ -30,28 +30,29 @@
  },
  "runs": [
   {
-   "pr_id": "regress-20261221-1411-1",
+   "pr_id": "regress-20261224-1406-1",
    "fixes": {
     "passed": 16,
-    "held": 7,
-    "superseded": 28,
+    "held": 8,
+    "superseded": 27,
     "not drafted": 2,
-    "drafted": 23,
+    "drafted": 24,
     "cleared_cleanly": 20,
     "gate_counts": {
-     "not cleared": 1,
-     "assumption": 7,
-     "unanswered question": 5,
-     "required elsewhere": 2,
-     "introduced a finding": 2
+     "not cleared": 2,
+     "introduced a finding": 2,
+     "assumption": 5,
+     "unanswered question": 2,
+     "required elsewhere": 1
     },
     "held_by": {
-     "not cleared": 1,
+     "not cleared": 2,
      "introduced a finding": 2,
      "assumption": 4
     },
     "validity": {
      "True": 13,
+     "no change": 1,
      "not checked": 10
     }
    },
@@ -64,13 +65,53 @@
     "citations_faithful": 37
    },
    "cost": {
-    "dollars": 0.54,
-    "minutes": 2.5,
+    "dollars": 0.35,
+    "minutes": 2.7,
     "context_exact": true
    }
   },
   {
-   "pr_id": "regress-20261221-1411-2",
+   "pr_id": "regress-20261224-1406-2",
+   "fixes": {
+    "passed": 17,
+    "held": 8,
+    "superseded": 26,
+    "not drafted": 2,
+    "drafted": 25,
+    "cleared_cleanly": 22,
+    "gate_counts": {
+     "not cleared": 1,
+     "introduced a finding": 2,
+     "assumption": 7,
+     "unanswered question": 4,
+     "required elsewhere": 1
+    },
+    "held_by": {
+     "not cleared": 1,
+     "introduced a finding": 2,
+     "assumption": 5
+    },
+    "validity": {
+     "True": 14,
+     "not checked": 11
+    }
+   },
+   "mapping": {
+    "outcomes": {
+     "right": 20
+    },
+    "labelled": 20,
+    "citations": 37,
+    "citations_faithful": 37
+   },
+   "cost": {
+    "dollars": 0.53,
+    "minutes": 2.7,
+    "context_exact": true
+   }
+  },
+  {
+   "pr_id": "regress-20261224-1406-3",
    "fixes": {
     "passed": 17,
     "held": 7,
@@ -80,10 +121,10 @@
     "cleared_cleanly": 21,
     "gate_counts": {
      "not cleared": 1,
-     "assumption": 7,
-     "required elsewhere": 2,
      "introduced a finding": 2,
-     "unanswered question": 4
+     "assumption": 5,
+     "unanswered question": 2,
+     "required elsewhere": 1
     },
     "held_by": {
      "not cleared": 1,
@@ -104,47 +145,7 @@
     "citations_faithful": 37
    },
    "cost": {
-    "dollars": 0.73,
-    "minutes": 2.6,
-    "context_exact": true
-   }
-  },
-  {
-   "pr_id": "regress-20261221-1411-3",
-   "fixes": {
-    "passed": 15,
-    "held": 9,
-    "superseded": 27,
-    "not drafted": 2,
-    "drafted": 24,
-    "cleared_cleanly": 21,
-    "gate_counts": {
-     "not cleared": 1,
-     "required elsewhere": 2,
-     "introduced a finding": 2,
-     "assumption": 8,
-     "unanswered question": 5
-    },
-    "held_by": {
-     "not cleared": 1,
-     "introduced a finding": 2,
-     "assumption": 6
-    },
-    "validity": {
-     "True": 14,
-     "not checked": 10
-    }
-   },
-   "mapping": {
-    "outcomes": {
-     "right": 20
-    },
-    "labelled": 20,
-    "citations": 37,
-    "citations_faithful": 37
-   },
-   "cost": {
-    "dollars": 0.6,
+    "dollars": 0.37,
     "minutes": 2.5,
     "context_exact": true
    }
@@ -174,7 +175,7 @@
   "cfn-sg-open-ingress/template.yaml checkov:CKV_AWS_24 AWS::EC2::SecurityGroup.AdminGroup": [
    "passed",
    "passed",
-   "held"
+   "passed"
   ],
   "cfn-sg-open-ingress/template.yaml kics:0104165b-02d5-426f-abc9-91fb48189899 AdminGroup": [
    "superseded",
@@ -267,9 +268,9 @@
    "superseded"
   ],
   "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_356 aws_iam_policy_document.admin": [
-   "superseded",
-   "superseded",
-   "held"
+   "held",
+   "held",
+   "superseded"
   ],
   "iam-policy-document-full-admin/main.tf checkov:CKV_AWS_49 aws_iam_policy_document.admin": [
    "superseded",
@@ -289,7 +290,7 @@
   "k8s-privileged-container/manifest.yaml checkov:CKV_K8S_20 Deployment.app.privileged": [
    "superseded",
    "passed",
-   "superseded"
+   "passed"
   ],
   "k8s-privileged-container/manifest.yaml trivy:KSV-0001": [
    "superseded",

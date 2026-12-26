@@ -1148,6 +1148,47 @@ correct fixes, but how often they are held depends on what the model
 chooses to state (§ A gap in the assumption gate), and that is phase 2
 step 6's subject.
 
+These runs were the committed last until 2026-12-24.
+
+**After `#112`, 2026-12-24.** `#112` took a value for an input the fix
+added out of the assumptions the model may list, and lists those inputs in
+code as `required_inputs`; it also counts a rule that moves to a new
+resource as new, and keeps a JSON draft's layout. `#113` pinned the
+scanner image built with it. Three runs on the stack deployed from `main`
+at `6fda3f0`, with `drift.py` reporting no drift:
+`regress-20261224-1406-1` to `-3`, for $1.25 in all.
+
+| | 2026-12-21 | 2026-12-24 |
+|---|---|---|
+| Fixes passed | 16, 17, 15 | 16, 17, 17 |
+| Held | 7, 7, 9 | 8, 8, 7 |
+| Held by an assumption | 7, 7, 8 | 5, 7, 5 |
+| Held by `required_elsewhere` | 2, 2, 2 | 1, 1, 1 |
+| Superseded | 28, 27, 27 | 27, 26, 27 |
+| Not drafted, over the budget | 2 each | 2 each |
+| Labelled findings mapped right | 20 of 20 each | 20 of 20 each |
+| Faithful citations | 37 of 37 each | 37 of 37 each |
+| Suppressions, deleted resources, invalid Terraform | none | none |
+
+No finding passes in fewer runs. The open-port fixes in Bicep, ARM and
+CloudFormation pass in 3 of 3, the CloudFormation one against 2, and none
+lists an assumption: each names its new parameter in `required_inputs`
+(`sshAllowedSourcePrefix`, `rdpAllowedSourceCidr`, `AdminCidr`), which is
+what the reviewer is shown. They now pass by the rule, not by what the
+model chose to write. Every assumption still listed is about the running
+system, not an input's value, and each is one a reviewer should check:
+the Postgres major version a parameter group's family must match, what
+the principals of a narrowed IAM policy or Kubernetes Role still need,
+that a container does not need privileged mode, and that instances need
+only outbound HTTPS once egress is narrowed to 443.
+
+Terraform's CKV_AWS_24 is held in 3 of 3, as before, and not by a gate:
+its fix replaces `0.0.0.0/0` with a variable that has no default, and
+Checkov still reports the rule, while Trivy's AWS-0107 passes on the same
+edit. That is a scanner's reading of an unset variable, for step 6. No
+case in the subset adds a resource or is a JSON template, so the other two
+changes had nothing to act on here.
+
 These runs are **the committed last**.
 
 ## How the labels were produced, and what happened to them
