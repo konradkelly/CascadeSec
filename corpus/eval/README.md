@@ -989,6 +989,66 @@ subset above. All three are fixed since, as described after this list.
   the dashboard and the CLI show them on the fix. These need a run to
   measure; the next subset run is it.
 
+### What settles a hold, 2026-12-25
+
+`docs/completion.md` phase 2 step 6. Holds are 154 of the 243 drafts in
+`fixeval-20261221-cases-1`, so what it takes to settle one decides
+whether review is usable. With one reviewer, timing a review would be weak
+evidence, so this classifies instead, from the stored drafts and with no
+model call. `run_fix_eval.py --holds-out` wrote every held fix to
+`hold_classes.json`, with the gates that held it, the assumptions and work
+required elsewhere the model listed, and the findings the rescan added.
+
+**By the first gate that held it:**
+
+| Gate | Held | Of them, also held by an assumption |
+|---|---|---|
+| Assumption | 67 | 67 |
+| Introduced a finding | 49 | 26 |
+| Not cleared | 25 | 9 |
+| Required elsewhere | 13 | 0 |
+
+**The 102 an assumption held** are each classified by what would settle
+it (`settled_by`), with the question that would and one sentence of why.
+Claude drafted these; Konrad's review is pending.
+- `deployment`: one question the running system answers, from flow
+  logs, CloudTrail, access logs, or a describe call. "Does anything reach
+  this storage account's public endpoint from a network the new rules do
+  not allow?" "Which Postgres major version is the running instance on?"
+- `repository`: one question code or configuration outside the file
+  answers. "Does the container write to its root filesystem?" "Is this
+  bucket the target of any server access logging configuration?"
+- `decision`: no single fact settles it. The owner has to choose
+  (encryption forces an instance to be replaced), there is work to
+  schedule (clients must switch to a new secret), or it takes two facts.
+- `input`: the assumption is only that the deployer sets an input the
+  fix added, which `#112` stopped counting as an assumption.
+
+| Settled by | Fixes | Held by the assumption alone |
+|---|---|---|
+| One question about the deployment | 60 | 32 |
+| One question about the repository | 24 | 15 |
+| A decision | 13 | 2 |
+| An input's value, since `#112` | 5 | 1 |
+
+So **84 of the 102 (82%) need one question answered**, and for 47 of
+them that answer is all that stands between the hold and a pass. A
+reviewer who can answer it settles the fix in one step. Of the 18 that
+one question does not settle, 13 need a decision and 5 are no longer
+assumptions.
+
+What this says about the design: most questions are about the running
+system, which CascadeSec does not see. context-agent asks the repository,
+and the eval cases are single files with nothing around them, so it had
+nothing to search. Of the 24 repository questions, 15 are Kubernetes
+workloads asking what the application does (does it write to its root
+filesystem, does it need a capability), which the application's own code
+answers in a real repository.
+
+The other 52 holds have no assumption, and are classified by their gate
+alone: 17 introduced a finding, 13 need work elsewhere, 7 did not clear,
+and 15 tripped more than one of those gates.
+
 ## The regression subset
 
 `docs/completion.md` phase 2 step 4. Before merging any change to a prompt,
