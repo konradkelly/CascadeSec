@@ -120,14 +120,28 @@ jobs:
     # The RecordStore conformance suite (portable-runtime-spec §4) on every
     # store, the AWS adapter's against DynamoDB Local. No AWS credentials:
     # DynamoDB Local takes any, and the suite's name nothing real.
-    services:
-      dynamodb:
-        # aws-dynamodb-local:2.6.1, by digest, from Amazon's public registry.
-        # Docker Hub has the same image under the same digest, but it has
-        # refused pulls from GitHub's runners (429, 2026-12-16).
-        image: public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1
-        ports: ['8000:8000']
     steps:
+      - name: Start DynamoDB Local
+        # aws-dynamodb-local:2.6.1, pinned by digest. Amazon's public registry
+        # and Docker Hub serve it under the same digest, and each has refused
+        # GitHub's shared runners: Docker Hub with 429 on 2026-12-16 (#104),
+        # public ECR with "Data limit exceeded" on 2026-12-25. A service
+        # container names one registry and cannot fall back, so a refusal
+        # failed this job before any test ran. This tries both, three rounds,
+        # and fails only if neither serves the image.
+        env:
+          DIGEST: sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1
+        run: |
+          for round in 1 2 3; do
+            for repo in public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local amazon/dynamodb-local; do
+              if docker pull -q "$repo@$DIGEST"; then
+                docker run -d --name dynamodb -p 8000:8000 "$repo@$DIGEST"
+                exit 0
+              fi
+            done
+            sleep $((round * 10))
+          done
+          echo "neither registry served DynamoDB Local" && exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
