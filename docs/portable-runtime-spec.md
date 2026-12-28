@@ -93,6 +93,28 @@ Small and specific to what the code does now. None is a general framework.
 anything S3-compatible (GCS's interoperability API, Azure via a gateway,
 MinIO, R2), which is one adapter, not one per cloud.
 
+**Built 2026-12-28** (`core/cascadesec_core/blobs.py`), with what the call
+sites and the second store showed the sketch lacked:
+
+- **A missing key raises `NotFound`**, from `get` and `get_range`. Only S3's
+  own "no such key" becomes one. To a role that may not list the bucket, S3
+  answers AccessDenied for a missing key, and that is raised as it is, so a
+  call site that handles a missing file needs `s3:ListBucket` when it moves.
+- **`get_range` returns the first `max_bytes` bytes**, and nothing for an
+  empty blob, which S3 calls an unsatisfiable range. A caller that refuses
+  a file over a limit asks for one byte more, instead of a separate size
+  request.
+- **`list` takes a string prefix**, as S3 does: `scans/gh-1` also matches
+  `scans/gh-12/`. It returns every page, sorted.
+- **A key with an empty, `.` or `..` segment is refused by every store**, so
+  none can walk out of its directory.
+- **Content types are not carried.** Seven of today's writes set one, and no
+  handler reads it back.
+- **The directory store** (`core/cascadesec_local/`) writes `Main.tf` as
+  `%4Dain.tf` and marks directory names with `+`. Windows and macOS would
+  otherwise keep `Main.tf` and `main.tf` as one file, and no filesystem
+  holds `a` beside `a/b`. A write is moved into place whole.
+
 **RecordStore.** The item model stays exactly as it is: items keyed by `pk`
 and `sk`, with the same attribute names and shapes, so the dashboard and
 every reader are unchanged. The operations are the ones the code uses
@@ -401,8 +423,20 @@ Each phase leaves the AWS runtime working and deployed.
      store that ignored conditions (memory and DynamoDB each), 2 on one
      that returned only a query's first page, and 1 on a `set_if_absent`
      that overwrote.
-   - **Next:** BlobStore with its S3 adapter. Then call sites move,
-     component by component, starting with remediation (phase 3).
+
+   **BlobStore built 2026-12-28**, on S3 and in a directory, which phase 4
+   had listed.
+   - **The suite:** `core/tests/test_blobs_conformance.py` runs on a memory
+     store, a directory and S3, with moto standing in for S3 in process.
+     `test_blob_adapters.py` holds what only one adapter does. A second CI
+     job runs both files on Windows.
+   - **Checked against broken stores:** each of 14 faults, among them a
+     listing's first page only, a range one byte long and a write in place,
+     fails at least one test.
+   - **Not run against S3 itself.** moto is a copy of its behaviour, and the
+     first component to move is the first real use.
+   - **Next:** call sites move, component by component, starting with
+     remediation (phase 3).
      mapping-agent, which already carries the core, has nothing to move:
      it loses its model call instead (`docs/completion.md` C10).
 3. **The core.** Logic moves out of the handlers into `cascadesec_core`,
@@ -411,7 +445,8 @@ Each phase leaves the AWS runtime working and deployed.
    the scanner's write path moves with phase 5, which writes findings
    through it (completion C10, C14). Until 2026-11-28 the order was
    mapping, the write path, remediation, then review.
-4. **Local stores.** SQLite and directory adapters pass the same suite.
+4. **Local stores.** SQLite and directory adapters pass the same suite. The
+   directory one was built with phase 2, 2026-12-28.
 5. **`cascadesec run`.** In-process Runner, scan and map by lookup, with the
    scanner's write path moved to the core; then `--fix`, with the
    self-check through the scanner image.

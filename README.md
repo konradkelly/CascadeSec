@@ -20,7 +20,7 @@ CascadeSec is built for Terraform on AWS first, and also covers [six more infras
   - **Control mapping: 85.1%** of findings mapped to the right compliance control (OWASP, CIS, NIST 800-53), measured blind. Every miss was traced to the rule-to-control table, which has since been corrected.
   - **Fix quality: 13 of 15** fixes that reached a reviewer as clean were correct in a human audit. For Terraform it was 8 of 8. The sample is small.
 - **Untrusted code runs in a sandbox.** AWS CDK apps from a pull request are synthesized on Fargate with no IAM role and no route to the internet, behind a DNS firewall, so the code being scanned holds no credentials.
-- **Run with production habits.** 18 AWS services, all in Terraform, deployed through a guard written after a bad apply took a component down, and checked against `main` by a drift check. Two GitHub Apps split the permissions: one reports on the pull request, and only the other can push commits. 1,833 tests run in CI, none with AWS credentials.
+- **Run with production habits.** 18 AWS services, all in Terraform, deployed through a guard written after a bad apply took a component down, and checked against `main` by a drift check. Two GitHub Apps split the permissions: one reports on the pull request, and only the other can push commits. 1,961 tests run in CI, none with AWS credentials.
 - **Terraform first, with six more languages in pull requests:** OpenTofu, Kubernetes, CloudFormation, Azure ARM, Bicep and AWS CDK, with [less evidence behind their fixes](#language-support).
 - **Works from the terminal too.** A CLI scans locally, runs as a pre-commit hook, and writes SARIF for GitHub Code Scanning.
 
@@ -159,7 +159,7 @@ What is left before 1.0, and what is deliberately out of scope, is in [`docs/com
 
 ## Status
 
-**Deployed and running** against a dev AWS account, with the GitHub Apps installed on the [test repository](https://github.com/konradkelly/cascadesec-testbed). CI runs 1,833 tests on every push, with no AWS credentials, so a test run can never touch real infrastructure.
+**Deployed and running** against a dev AWS account, with the GitHub Apps installed on the [test repository](https://github.com/konradkelly/cascadesec-testbed). CI runs 1,961 tests on every push, with no AWS credentials, so a test run can never touch real infrastructure.
 
 | Version | What | State |
 |---|---|---|
