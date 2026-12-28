@@ -2,23 +2,27 @@
 
 # CascadeSec
 
-**Infrastructure-as-code security scanning with AI-drafted fixes that have to prove themselves before they are suggested. Runs on serverless AWS and inside the GitHub pull request.**
+**Terraform security scanning with AI-drafted fixes that have to prove themselves before they are suggested. Runs on serverless AWS and inside the GitHub pull request.**
 
 ![CI](https://img.shields.io/github/actions/workflow/status/konradkelly/CascadeSec/ci.yml?branch=main&label=CI)
 ![AWS](https://img.shields.io/badge/AWS-Lambda%20%7C%20Step%20Functions%20%7C%20DynamoDB-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-Established open-source scanners find the misconfiguration. An AI agent drafts the fix, and the fix is only suggested to a reviewer after the same scanners confirm it actually solves the problem. A maintainer can then commit the verified fixes to the pull request with one click.
+CascadeSec is built for Terraform on AWS first, and also covers [six more infrastructure-as-code languages](#language-support). Established open-source scanners find the misconfiguration. An AI agent drafts the fix, and the fix is only suggested to a reviewer after the same scanners confirm it actually solves the problem. A maintainer can then commit the verified fixes to the pull request with one click.
 
 **See it working:** [a pull request on the test repository](https://github.com/konradkelly/cascadesec-testbed/pull/2). It shows the CascadeSec check run with 44 annotations, six fixes posted as suggested changes, and two commits made by the CascadeSec Fixes App after the fixes were approved.
 
 ## Highlights
 
 - **AI that has to prove its work.** Detection is deterministic (Trivy, Checkov, KICS and custom Rego checks), so the model cannot invent a finding. A drafted fix is suggested to a reviewer only once a rescan shows it clears the finding without adding a new one and without suppressing the scanner. Any other fix, or one that depends on something the agent could not check, is held for a human with the reason spelled out.
-- **Measured, with the method published.** **98.9%** detection recall on 90 labelled cases. **85.1%** of findings were mapped to the right compliance control (OWASP, CIS, NIST 800-53) in a blind measurement, and every miss was traced to the rule-to-control table, which has since been corrected. Mapping then moved to a model about 44 times cheaper after the same eval showed no loss of accuracy. In a human audit, 13 of 15 fixes that reached a reviewer as clean were correct. [Method and limits](./corpus/eval/README.md).
+- **Measured, with the method published.** Three numbers, each with its [method and limits](./corpus/eval/README.md):
+  - **Detection: 98.9%** of expected findings raised, on 90 labelled cases.
+  - **Control mapping: 85.1%** of findings mapped to the right compliance control (OWASP, CIS, NIST 800-53), measured blind. Every miss was traced to the rule-to-control table, which has since been corrected.
+  - **Fix quality: 13 of 15** fixes that reached a reviewer as clean were correct in a human audit. For Terraform it was 8 of 8. The sample is small.
 - **Untrusted code runs in a sandbox.** AWS CDK apps from a pull request are synthesized on Fargate with no IAM role and no route to the internet, behind a DNS firewall, so the code being scanned holds no credentials.
 - **Run with production habits.** 18 AWS services, all in Terraform, deployed through a guard written after a bad apply took a component down, and checked against `main` by a drift check. Two GitHub Apps split the permissions: one reports on the pull request, and only the other can push commits. 1,833 tests run in CI, none with AWS credentials.
-- **Seven IaC languages in pull requests:** Terraform, OpenTofu, Kubernetes, CloudFormation, Azure ARM, Bicep and AWS CDK. A CLI also scans locally, runs as a pre-commit hook, and writes SARIF for GitHub Code Scanning.
+- **Terraform first, with six more languages in pull requests:** OpenTofu, Kubernetes, CloudFormation, Azure ARM, Bicep and AWS CDK, with [less evidence behind their fixes](#language-support).
+- **Works from the terminal too.** A CLI scans locally, runs as a pre-commit hook, and writes SARIF for GitHub Code Scanning.
 
 ![Proposed diff replacing an open egress rule with four scoped rules](docs/images/proposed-diff-egress.png)
 
@@ -41,8 +45,8 @@ The first run downloads the scanner image (about 350 MB). Tested on 2026-11-09 w
 **The design principle: the agent proposes, it never decides.**
 
 1. **Detect.** Trivy, Checkov, KICS and the project's own Rego checks find the issue. Detection is deterministic, so the model cannot hallucinate a finding.
-2. **Map.** An LLM agent maps each finding to the control it violates, with a citation. It can only choose among candidates that a curated rule-to-control table allows.
-3. **Fix and self-check.** A second agent drafts a minimal diff, then re-scans its own fix. A fix that doesn't clear the finding, introduces a new one, or suppresses the scanner instead of fixing anything is never shown to a human as a suggestion.
+2. **Map.** Each finding is mapped to the controls it violates by looking its rule up in a curated table, and each control is cited with a reviewed excerpt. No model is involved: an agent did this until its evaluation showed that the table decided every answer.
+3. **Fix and self-check.** An agent drafts a minimal diff, then re-scans its own fix. A fix that doesn't clear the finding, introduces a new one, or suppresses the scanner instead of fixing anything is never shown to a human as a suggestion.
 4. **Ask instead of assume.** When a fix depends on the rest of the repository, the agent asks a context agent, and every answer is cited to `file:line`.
 5. **A human decides.** Every fix is reviewed and committed by a person, either in the dashboard or on GitHub. Nothing is auto-merged.
 
@@ -58,6 +62,16 @@ Most "AI security scanner" tools ask an LLM to find and judge issues in one pass
 4. That commit is scanned like any other push, which verifies each fix on the real branch.
 
 The same commit can be requested from the review dashboard by members of a `committers` Cognito group.
+
+## Language support
+
+| Tier | Languages | What you get |
+|---|---|---|
+| **Primary** | Terraform, on AWS | Detection and fixes, with the most evidence behind them. New checks and severity ratings come here first |
+| **Supported** | OpenTofu, Kubernetes, CloudFormation, Azure ARM, Bicep, AWS CDK | Detection and fixes in pull requests, and bug fixes. Fewer of their fixes have been audited |
+| **Frozen** | Pulumi (TypeScript and JavaScript, 13 AWS resource types), Helm | Detection only, run by hand against a deployed stack. Nothing more is planned |
+
+Terraform for other clouds is scanned too, but no labelled case covers it. [Fix quality by language](#fix-quality-by-language) has the numbers behind the tiers.
 
 ## Screenshots
 
@@ -113,11 +127,28 @@ Every number below is measured against the **deployed** pipeline, with the metho
 
 - **Detection: 98.9%**, 178 of 180 expected findings across 84 labelled vulnerable cases and 6 clean controls, which raised nothing (2026-11-01). Both misses are documented gaps in the upstream tools, left as misses rather than relabelled. This mostly measures the scanners.
 - **Control mapping: 85.1%**, 154 of 181 findings mapped to a right control, the same in three runs, measured blind against labels reviewed before any number was computed (2026-11-01). Every miss came from the rule-to-control table offering no right control, not from the agent choosing badly. The table was corrected and deployed, and all 181 now map right (2026-11-03). That shows the gaps are closed, not a second measurement, since the same labels drove the correction. 99.4-99.7% of the agent's citations are faithful quotations of the control. Mapping moved from Claude Opus 5 to Claude Haiku 5.5 after three runs gave the same 181 of 181 for about a 44th of the cost ($0.18 against $7.76), with citations a little less exact (98.0%) (2026-11-21). Since every candidate was right for every labelled finding, mapping is now a lookup with no model: a finding carries all its rule's controls, each cited by a reviewed excerpt that a test holds to the control's text.
-- **Fix quality: 13 of 15 audited fixes that reached a reviewer as clean were correct** (2026-11-22 to 25). Over every eval case, 133 of 200 drafted fixes cleared their finding without adding one, and 67 passed every gate. The rest were held for a person to decide. In a human audit of 45 fixes, 6 of 30 held fixes were wrong, so the gates held them for a reason, and no fix broke `terraform validate`. A clean rescan proves only that a finding is gone, which is why the audit exists. The sample is small: 15 passed fixes. The whole run cost $9.56.
+- **Fix quality: 13 of 15 audited fixes that reached a reviewer as clean were correct** (2026-11-22 to 25). A clean rescan proves only that a finding is gone, which is why the audit exists. It sampled 45 fixes: 15 that had passed every gate, and 30 held for a person, of which 6 were wrong. Since then the gates have changed and more findings get a fix. In the latest run over every eval case (2026-12-21, $4.90), 169 of 243 drafted fixes cleared their finding without adding one, and 89 passed every gate. None that `terraform validate` could check was invalid.
+- **What a held fix costs a reviewer.** Of that run's 154 held fixes, 102 rested on an assumption, and 84 of those need one question answered to settle them, usually about the running system (2026-12-25).
+
+### Fix quality by language
+
+| Language | Labelled cases | Passed every gate, of those drafted (2026-12-21) | Correct, of the passed fixes audited (2026-11-25) |
+|---|---|---|---|
+| **Terraform** | 45 | 55 of 135 | **8 of 8** |
+| CloudFormation | 7 | 18 of 37 | 2 of 2 |
+| Bicep | 7 | 6 of 22 | 2 of 2 |
+| Azure ARM | 7 | 5 of 18 | 0 of 1 |
+| Kubernetes | 22 | 3 of 26 | 0 of 1 |
+| OpenTofu | 2 | 2 of 5 | 1 of 1 |
+
+The last two columns come from different runs, so the audited fixes are not a sample of the ones counted beside them. Only seven passed fixes were audited outside Terraform: enough to say their evidence is thin, not that they are worse. Few Kubernetes fixes pass because most rest on what the container needs, which the manifest does not say. CDK has no labelled cases. Its fixes were checked on pull requests in the test repository.
 
 ## Limitations
 
 - **Fix quality is measured on a small sample** (above): 2 of 15 audited fixes that reached a reviewer as clean were wrong. Comparable published work, [TerraRepair](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ESEM.2026.68), found about one in five scanner-verified fixes wrong on human review. The gates hold a fix only for what the model writes in its lists (an assumption, or work needed outside the file), and a break it mentions only in the rationale can still pass. The second list was added after the audit found two such breaks, and has held both in every run since.
+- **The gates are not shown to sort right fixes from wrong ones.** 2 of 15 audited fixes that passed were wrong, against 6 of 30 that were held. The other 24 held fixes were correct, and rested on something the file cannot show.
+- **Fixes outside Terraform have less evidence** ([by language](#fix-quality-by-language)), and nothing but the scanners checks that they are valid.
+- **Most Checkov checks have no severity yet.** Checkov rates none of its findings offline, so the project rates them itself, and 1,017 of the 1,242 checks it runs are still unrated. A severity gate leaves their findings out by default and says how many. Terraform's AWS checks are next.
 - **The agents run only on AWS today.** Running them without an AWS account is in progress; local scanning already works without one.
 - **Drafts vary from run to run**, so the same finding can get a different fix.
 - **Remediation rewrites whole files**, which makes fixes in very large files slow and expensive.
@@ -137,7 +168,7 @@ What is left before 1.0, and what is deliberately out of scope, is in [`docs/com
 | v3 | GitHub App: PR check runs, annotations, Draft fixes as suggested changes | Deployed 2026-09-25 ([spec](docs/ci-integration-spec.md)) |
 | v4 | Write-back: verified fixes committed to the PR branch from the dashboard or a **Commit fixes** button on the check | Deployed and verified live 2026-09-30 ([write-back](docs/write-back-spec.md), [GitHub-first review](docs/github-first-review-spec.md)) |
 | Sandbox | CDK apps synthesized with no credentials, findings placed on the TypeScript line, fixes verified by synthesizing again | Deployed 2026-10-11 ([spec](docs/sandbox-spec.md)) |
-| Sandbox, by hand | Pulumi programs (TypeScript and JavaScript, 13 AWS resource types) and Helm charts, detection only | Run on AWS by 2026-10-13 |
+| Sandbox, by hand | Pulumi programs (TypeScript and JavaScript, 13 AWS resource types) and Helm charts, detection only | Run on AWS by 2026-10-13. Frozen |
 | CLI | Local scan with a baseline, pre-commit hooks, SARIF, and review commands | Merged by 2026-10-31; images public on GHCR since 2026-11-01 ([CLI](docs/cli-spec.md), [SARIF](docs/sarif-spec.md)) |
 | Portable runtime | The agents without AWS: one core, local stores, `cascadesec run` | In progress ([spec](docs/portable-runtime-spec.md)) |
 

@@ -693,7 +693,8 @@ claim that the deployed system contradicts.
    accepted them; the eval README § What settles a hold has the tables.
 
 **Phase 2 is done when** steps 1 to 6 are recorded and the README's
-headline cites all three numbers.
+headline cites all three numbers. **Done 2026-12-28.** The same change put
+the support tiers and fix quality by language in the README (§4, C17).
 
 ### Phase 3: run the agents without AWS
 
