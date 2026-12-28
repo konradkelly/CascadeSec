@@ -1,12 +1,19 @@
-"""Stores for the conformance suite: memory always, and DynamoDB Local when
+"""Stores for the conformance suites.
+
+Records: memory always, and DynamoDB Local when
 it answers at CASCADESEC_DYNAMODB_ENDPOINT (default http://localhost:8000).
 
   docker run --rm -p 8000:8000 public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:2.6.1
 
 CI sets CASCADESEC_REQUIRE_DYNAMODB=1, which turns "not running" from a
 skip into a failure, so the suite cannot pass there without having held
-the AWS adapter to it (portable-runtime-spec §4)."""
+the AWS adapter to it (portable-runtime-spec §4).
 
+Blobs: memory, a directory, and S3 as moto stands in for it. moto runs in
+this process, so nothing here is ever skipped, on Windows included."""
+
+import contextlib
+import functools
 import os
 import sys
 import uuid
@@ -16,7 +23,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cascadesec_core.memory import MemoryRecordStore  # noqa: E402
+from cascadesec_core.memory import MemoryBlobStore, MemoryRecordStore  # noqa: E402
 
 ENDPOINT = os.environ.get("CASCADESEC_DYNAMODB_ENDPOINT", "http://localhost:8000")
 REQUIRED = os.environ.get("CASCADESEC_REQUIRE_DYNAMODB") == "1"
@@ -32,6 +39,7 @@ def _dynamodb():
                           config=Config(retries={"max_attempts": 2}, connect_timeout=2, read_timeout=30))
 
 
+@functools.cache     # asked once: with nothing listening, each ask takes seconds
 def _dynamodb_running():
     try:
         _dynamodb().meta.client.list_tables(Limit=1)
@@ -66,3 +74,30 @@ def make_store(request):
     table.wait_until_exists()
     yield lambda: DynamoDBRecordStore(_dynamodb().Table(name))
     table.delete()
+
+
+@pytest.fixture(params=["memory", "directory", "s3"])
+def blobs(request, tmp_path):
+    """One fresh, empty store."""
+    if request.param == "memory":
+        yield MemoryBlobStore()
+    elif request.param == "directory":
+        from cascadesec_local.blobs import DirectoryBlobStore  # noqa: PLC0415
+        yield DirectoryBlobStore(tmp_path / "blobs")
+    else:
+        with s3_bucket() as (client, bucket):
+            from cascadesec_aws.blobs import S3BlobStore  # noqa: PLC0415
+            yield S3BlobStore(client, bucket)
+
+
+@contextlib.contextmanager
+def s3_bucket():
+    """A client and an empty bucket in moto, which gives boto3 made-up
+    credentials and lets no request out."""
+    import boto3  # noqa: PLC0415
+    from moto import mock_aws  # noqa: PLC0415
+
+    with mock_aws():
+        client = boto3.client("s3", region_name="us-east-1")
+        client.create_bucket(Bucket="conformance")
+        yield client, "conformance"

@@ -17,5 +17,8 @@ origin/main like any handler.
   records   the RecordStore port, its conditions, and what a guarantee
             means (§3, §4); adapters live in cascadesec_aws and, later,
             the local and portable-hosted runtimes
-  memory    a RecordStore in memory, the conformance suite's reference
+  blobs     the BlobStore port (§3); adapters live in cascadesec_aws and
+            cascadesec_local
+  memory    a RecordStore and a BlobStore in memory, the conformance
+            suites' reference
 """

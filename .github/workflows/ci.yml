@@ -117,8 +117,9 @@ jobs:
   core:
     name: core
     runs-on: ubuntu-latest
-    # The RecordStore conformance suite (portable-runtime-spec §4) on every
-    # store, the AWS adapter's against DynamoDB Local. No AWS credentials:
+    # The conformance suites (portable-runtime-spec §3, §4) on every store:
+    # RecordStore's AWS adapter against DynamoDB Local, BlobStore's against
+    # moto, in process. No AWS credentials:
     # DynamoDB Local takes any, and the suite's name nothing real.
     steps:
       - name: Start DynamoDB Local
@@ -164,6 +165,25 @@ jobs:
           # A store the suite cannot reach is a failure here, never a skip.
           CASCADESEC_REQUIRE_DYNAMODB: '1'
         run: python -m pytest -q tests
+
+  core-windows:
+    name: core (windows)
+    # The directory BlobStore on the system whose file names it has to work
+    # around: case, reserved names, 260 characters, and files that cannot be
+    # replaced while open (core/cascadesec_local/blobs.py). The record stores
+    # stay with the job above, which has DynamoDB Local.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: pytest
+        working-directory: core
+        run: python -m pytest -q tests/test_blobs_conformance.py tests/test_blob_adapters.py
 
   deploy-guard:
     name: deploy-guard
