@@ -3,12 +3,14 @@ and the files only a directory leaves."""
 
 import os
 import threading
+import time
 
 import pytest
 from botocore.exceptions import ClientError
 
 from cascadesec_aws.blobs import S3BlobStore
 from cascadesec_core.blobs import NotFound
+from cascadesec_local import blobs as local_blobs
 from cascadesec_local.blobs import DirectoryBlobStore
 from conftest import s3_bucket
 
@@ -80,7 +82,10 @@ def test_a_reader_never_sees_part_of_a_write(tmp_path):
     """The chain reads a fix's corrected file by key while a reviewer's edit
     may be replacing it. S3 promises this itself, and moto cannot stand in
     for it (it closes a replaced object under its reader), so it is tested
-    here, where the promise is ours to keep."""
+    here, where the promise is ours to keep.
+
+    The readers pause, as real ones do. Without that, three of them can keep
+    the file open between them for seconds, and Windows lets no write in."""
     store = DirectoryBlobStore(tmp_path)
     versions = [bytes([n]) * 200_000 for n in range(4)]
     store.put("main.tf", versions[0])
@@ -91,6 +96,7 @@ def test_a_reader_never_sees_part_of_a_write(tmp_path):
             while not stop.is_set():
                 if store.get("main.tf") not in versions:
                     torn.append(True)
+                time.sleep(0.005)
         except Exception as e:  # noqa: BLE001 -- a thread's exception is otherwise lost
             failed.append(e)
 
@@ -105,6 +111,32 @@ def test_a_reader_never_sees_part_of_a_write(tmp_path):
         for t in readers:
             t.join()
     assert (torn, failed) == ([], [])
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace an open file")
+def test_a_write_waits_for_a_reader_to_let_go(tmp_path):
+    store = DirectoryBlobStore(tmp_path)
+    store.put("main.tf", b"old")
+    held = open(tmp_path / "main.tf", "rb")
+    # Longer than the one second a write used to wait, which CI ran past.
+    release = threading.Timer(1.5, held.close)
+    release.start()
+    try:
+        store.put("main.tf", b"new")
+    finally:
+        release.join()
+    assert store.get("main.tf") == b"new"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace an open file")
+def test_a_write_gives_up_on_a_file_nobody_lets_go_of(tmp_path, monkeypatch):
+    monkeypatch.setattr(local_blobs, "BUSY_SECONDS", 0.1)
+    store = DirectoryBlobStore(tmp_path)
+    store.put("main.tf", b"old")
+    with open(tmp_path / "main.tf", "rb"), pytest.raises(PermissionError):
+        store.put("main.tf", b"new")
+    assert store.get("main.tf") == b"old"
+    assert os.listdir(tmp_path) == ["main.tf"]
 
 
 def test_a_failed_write_keeps_the_old_blob_and_leaves_no_file(tmp_path, monkeypatch):
