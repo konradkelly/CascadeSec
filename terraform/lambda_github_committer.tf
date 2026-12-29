@@ -120,6 +120,14 @@ data "aws_iam_policy_document" "github_committer" {
     resources = ["${aws_s3_bucket.artifacts.arn}/fixes/*"]
   }
 
+  # So that a missing file reads as NoSuchKey and not AccessDenied. No prefix
+  # condition, for the reason iac_scanner's policy gives (iam.tf).
+  statement {
+    sid       = "TellMissingFromForbidden"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.artifacts.arn]
+  }
+
   # The on-failure destination below delivers with this role.
   statement {
     sid       = "FailureDestination"

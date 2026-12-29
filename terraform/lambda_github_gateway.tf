@@ -120,15 +120,13 @@ data "aws_iam_policy_document" "github_gateway" {
     resources = ["${aws_s3_bucket.artifacts.arn}/fixes/*"]
   }
 
+  # fetch lists the snapshot it replaces. No prefix condition, for the reason
+  # iac_scanner's policy gives (iam.tf): with one, a file the PR deleted
+  # reads as AccessDenied, and the report on that PR fails.
   statement {
     sid       = "SnapshotList"
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.artifacts.arn]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["scans/*"]
-    }
   }
 
   # Read only. Findings are the scanner's and the agents' to write; the

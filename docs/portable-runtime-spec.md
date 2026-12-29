@@ -99,7 +99,10 @@ sites and the second store showed the sketch lacked:
 - **A missing key raises `NotFound`**, from `get` and `get_range`. Only S3's
   own "no such key" becomes one. To a role that may not list the bucket, S3
   answers AccessDenied for a missing key, and that is raised as it is, so a
-  call site that handles a missing file needs `s3:ListBucket` when it moves.
+  call site that handles a missing file needs `s3:ListBucket` on the bucket,
+  with no `s3:prefix` condition, since a read sends no prefix. Four handlers
+  that catch `NoSuchKey` were found without it on 2026-12-29, and review-api
+  answered 500 for a missing file. remediation-agent needs it when it moves.
 - **`get_range` returns the first `max_bytes` bytes**, and nothing for an
   empty blob, which S3 calls an unsatisfiable range. A caller that refuses
   a file over a limit asks for one byte more, instead of a separate size

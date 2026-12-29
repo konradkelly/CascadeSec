@@ -596,6 +596,33 @@ def test_the_receiver_and_the_gateway_agree_on_the_check_run():
     assert len(set(values.values())) == 1, values
 
 
+# ---------- a missing file must be told from a forbidden one ----------
+#
+# S3 answers a read of a missing key with NoSuchKey only to a role that may
+# list the bucket, and with AccessDenied otherwise. A read sends no prefix,
+# so a grant conditioned on s3:prefix does not count. A handler's own tests
+# cannot see this: their fake S3 says NoSuchKey whatever the policy.
+
+def _statements_granting_list(function):
+    """The s3:ListBucket statements in a function's policy document."""
+    name = function.replace("-", "_")
+    for path in sorted((CORPUS.parent / "terraform").glob("*.tf")):
+        text = path.read_text(encoding="utf-8")
+        found = re.search(rf'^data "aws_iam_policy_document" "{name}" \{{$(.*?)^\}}$', text, re.M | re.S)
+        if found:
+            return [s for s in re.split(r"^  statement \{$", found[1], flags=re.M)[1:] if '"s3:ListBucket"' in s]
+    raise AssertionError(f"no policy document named {name}")
+
+
+def test_a_handler_that_expects_a_missing_file_may_list_the_bucket():
+    # sandbox-dispatch reads the sandbox's bucket, under its own root's policy.
+    expecting = sorted(p.parent.name for p in (CORPUS.parent / "lambda").glob("*/handler.py")
+                       if "NoSuchKey" in p.read_text(encoding="utf-8") and p.parent.name != "sandbox-dispatch")
+    assert expecting == ["github-committer", "github-gateway", "iac-scanner", "review-api"]
+    for function in expecting:
+        assert any("condition" not in s for s in _statements_granting_list(function)), function
+
+
 # ---------- checkov_severity.json ----------
 #
 # checkov rates none of its findings offline, so a --fail-on gate left all
