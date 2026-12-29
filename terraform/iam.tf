@@ -57,16 +57,16 @@ data "aws_iam_policy_document" "iac_scanner" {
   # ListObjectsV2 (used to enumerate a scan's .tf files by prefix) is a
   # bucket-level action -- it must target the bucket ARN itself, not an
   # object path, so it can't be folded into ScanArtifactsReadWrite above.
+  #
+  # No s3:prefix condition: S3 answers a GetObject for a missing key with
+  # NoSuchKey only to a role that may list the bucket, and AccessDenied
+  # otherwise. That request has no prefix, so a condition on one never holds
+  # for it, and a CDK template with no source map would fail the scan. This
+  # gives the names of the bucket's keys, not their contents.
   statement {
     sid       = "ScanArtifactsList"
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.artifacts.arn]
-
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["scans/*", "fixes/*"]
-    }
   }
 
   statement {
@@ -280,6 +280,15 @@ data "aws_iam_policy_document" "review_api" {
       "${aws_s3_bucket.artifacts.arn}/scans/*",
       "${aws_s3_bucket.artifacts.arn}/fixes/*",
     ]
+  }
+
+  # So that a missing file reads as NoSuchKey, which the handler answers with
+  # a 404, and not as AccessDenied, which it answered with a 500 (iac_scanner
+  # above says why there is no prefix condition).
+  statement {
+    sid       = "TellMissingFromForbidden"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.artifacts.arn]
   }
 
   statement {
