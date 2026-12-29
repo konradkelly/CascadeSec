@@ -28,8 +28,10 @@ from cascadesec_core.blobs import BlobStore, NotFound, check_data, check_key, ch
 
 UNSAFE = re.compile(rb"[^a-z0-9._-]")
 RESERVED = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)")
-# How long to wait for another process to let go of a file (Windows only).
-BUSY_ATTEMPTS = 50
+# How long to wait for others to let go of a file (Windows only). Readers that
+# overlap can keep a file open between them well past any one read, so this is
+# far longer than a read takes.
+BUSY_SECONDS = 10
 BUSY_DELAY_SECONDS = 0.02
 
 
@@ -121,11 +123,14 @@ def _raise_unless_missing(error):
 def _unless_busy(operation):
     """Windows refuses to replace or delete a file while something has it
     open (another thread's get, a virus scanner), for as long as that takes.
-    Elsewhere a PermissionError is about permissions, and is raised at once."""
-    for attempt in range(BUSY_ATTEMPTS):
+    It says the same of a file this user may not touch, so there the error
+    comes only after BUSY_SECONDS. Elsewhere a PermissionError is about
+    permissions, and is raised at once."""
+    deadline = time.monotonic() + BUSY_SECONDS
+    while True:
         try:
             return operation()
         except PermissionError:
-            if os.name != "nt" or attempt == BUSY_ATTEMPTS - 1:
+            if os.name != "nt" or time.monotonic() >= deadline:
                 raise
             time.sleep(BUSY_DELAY_SECONDS)
