@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import handler
+from cascadesec_core import resources
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -678,7 +679,7 @@ def test_k8s_documents_are_read_by_top_level_kind_and_metadata_name():
     documents, named from the column-0 metadata block -- not from the pod
     template's nested one, not from a `name` under labels, and with none of
     the indented `kind:` lines in the RoleBinding counted as documents."""
-    assert handler._k8s_resources(K8S_ORIGINAL) == [
+    assert resources.k8s_resources(K8S_ORIGINAL) == [
         ("Deployment", "web"), ("Service", "web"), ("RoleBinding", "web-reader"),
     ]
 
@@ -702,7 +703,7 @@ def test_k8s_deleting_a_document_is_reported_even_when_the_regex_saw_nothing_of_
     vanish and the gate would return []."""
     corrected = "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n"
 
-    assert handler._hcl_resources(K8S_ORIGINAL) == []
+    assert resources.hcl_resources(K8S_ORIGINAL) == []
     assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == [
         "Deployment/web", "RoleBinding/web-reader",
     ]
@@ -751,7 +752,7 @@ kind: Service
 metadata:
   name: {{ include "web.fullname" . }}
 """
-    assert handler._k8s_resources(template) == [
+    assert resources.k8s_resources(template) == [
         ("Deployment", '{{ include "web.fullname" . }}'),
         ("Service", '{{ include "web.fullname" . }}'),
     ]
@@ -774,7 +775,7 @@ def test_k8s_reader_holds_on_crlf_manifests():
     through the \\r or every document after the first is folded into it."""
     crlf = K8S_ORIGINAL.replace("\n", "\r\n")
 
-    assert handler._k8s_resources(crlf) == handler._k8s_resources(K8S_ORIGINAL)
+    assert resources.k8s_resources(crlf) == resources.k8s_resources(K8S_ORIGINAL)
 
 
 def test_unknown_target_type_is_refused_rather_than_passed():
@@ -816,7 +817,7 @@ def test_arm_resources_are_read_by_type_and_name_including_nested_children():
     """A child resource is declared under its parent's own `resources` and
     carries its own type. Deleting one is the same class of edit as deleting
     a top-level resource, so it has to be counted."""
-    assert handler._arm_resources(ARM_ORIGINAL) == [
+    assert resources.arm_resources(ARM_ORIGINAL) == [
         ("Microsoft.Storage/storageAccounts", "[parameters('storageAccountName')]"),
         ("blobServices", "default"),
         ("Microsoft.Network/networkSecurityGroups", "nsg-open"),
@@ -836,7 +837,7 @@ def test_arm_resources_reads_the_symbolic_name_object_form_as_well_as_the_list()
         },
     })
 
-    assert sorted(handler._arm_resources(v2)) == [
+    assert sorted(resources.arm_resources(v2)) == [
         ("Microsoft.Network/networkSecurityGroups", "nsg1"),
         ("Microsoft.Storage/storageAccounts", "stg1"),
     ]
@@ -955,7 +956,7 @@ resource existingKv 'Microsoft.KeyVault/vaults@2021-06-01' existing = {
 }
 """
 
-    assert handler._bicep_resources(content) == [
+    assert resources.bicep_resources(content) == [
         ("Microsoft.Storage/storageAccounts", "conditional"),
         ("Microsoft.Storage/storageAccounts", "looped"),
         ("Microsoft.KeyVault/vaults", "existingKv"),
@@ -974,7 +975,7 @@ def test_bicep_reader_holds_on_crlf_files():
     repository holds it, and a repository committed from Windows holds \\r\\n."""
     crlf = BICEP_ORIGINAL.replace("\n", "\r\n")
 
-    assert handler._bicep_resources(crlf) == handler._bicep_resources(BICEP_ORIGINAL)
+    assert resources.bicep_resources(crlf) == resources.bicep_resources(BICEP_ORIGINAL)
 
 
 # ---------- deletion gate: CloudFormation ----------
@@ -1024,7 +1025,7 @@ Outputs:
 
 
 def test_cfn_yaml_resources_are_read_by_type_and_logical_id():
-    assert handler._cfn_resources(CFN_YAML_ORIGINAL) == [
+    assert resources.cfn_resources(CFN_YAML_ORIGINAL) == [
         ("AWS::S3::Bucket", "LogsBucket"),
         ("AWS::EC2::SecurityGroup", "OpenGroup"),
         ("AWS::ElasticLoadBalancingV2::Listener", "Listener"),
@@ -1036,7 +1037,7 @@ def test_cfn_a_nested_type_property_is_not_a_resource():
     fourth resource. A reader matching `Type:` at any depth would count it,
     and the inflated before-count would then make an unrelated fix look like
     a deletion."""
-    types = [t for t, _ in handler._cfn_resources(CFN_YAML_ORIGINAL)]
+    types = [t for t, _ in resources.cfn_resources(CFN_YAML_ORIGINAL)]
 
     assert "forward" not in types
     assert len(types) == 3
@@ -1046,7 +1047,7 @@ def test_cfn_sections_other_than_resources_are_not_resources():
     """`Parameters:` holds a `Type: AWS::EC2::VPC::Id` at the same shape a
     resource has, and `Outputs:` follows the block. Only the top-level
     `Resources:` mapping counts."""
-    ids = [n for _, n in handler._cfn_resources(CFN_YAML_ORIGINAL)]
+    ids = [n for _, n in resources.cfn_resources(CFN_YAML_ORIGINAL)]
 
     assert "VpcId" not in ids
     assert "BucketArn" not in ids
@@ -1095,7 +1096,7 @@ def test_cfn_reader_holds_on_crlf_templates():
     repository holds it."""
     crlf = CFN_YAML_ORIGINAL.replace("\n", "\r\n")
 
-    assert handler._cfn_resources(crlf) == handler._cfn_resources(CFN_YAML_ORIGINAL)
+    assert resources.cfn_resources(crlf) == resources.cfn_resources(CFN_YAML_ORIGINAL)
 
 
 def test_cfn_a_resource_with_no_readable_type_still_counts():
@@ -1104,7 +1105,7 @@ def test_cfn_a_resource_with_no_readable_type_still_counts():
     resource is free."""
     template = "Resources:\n  Mystery:\n    Properties:\n      Foo: bar\n"
 
-    assert handler._cfn_resources(template) == [("", "Mystery")]
+    assert resources.cfn_resources(template) == [("", "Mystery")]
 
 
 def test_cfn_flow_style_resources_raises_rather_than_reading_none():
@@ -1113,14 +1114,14 @@ def test_cfn_flow_style_resources_raises_rather_than_reading_none():
     nothing". Rare, valid, and exactly the shape that would make the gate
     pass on a template it never read."""
     with pytest.raises(ValueError, match="flow style"):
-        handler._cfn_resources("Resources: {Bucket: {Type: AWS::S3::Bucket}}\n")
+        resources.cfn_resources("Resources: {Bucket: {Type: AWS::S3::Bucket}}\n")
 
 
 def test_cfn_a_template_with_no_resources_section_is_not_an_error():
     """Distinct from the flow-style case: there is nothing to see, rather
     than something this reader cannot see. Both versions return nothing, so
     no deletion can hide here."""
-    assert handler._cfn_resources("Outputs:\n  A:\n    Value: 1\n") == []
+    assert resources.cfn_resources("Outputs:\n  A:\n    Value: 1\n") == []
 
 
 CFN_JSON_ORIGINAL = json.dumps({
@@ -1138,7 +1139,7 @@ CFN_JSON_ORIGINAL = json.dumps({
 def test_cfn_json_syntax_is_read_by_the_same_reader():
     """A template is YAML or JSON and both are target_type `cloudformation`,
     so the reader sniffs the content rather than being told."""
-    assert handler._cfn_resources(CFN_JSON_ORIGINAL) == [
+    assert resources.cfn_resources(CFN_JSON_ORIGINAL) == [
         ("AWS::S3::Bucket", "LogsBucket"),
         ("AWS::EC2::SecurityGroup", "OpenGroup"),
     ]
@@ -1158,7 +1159,7 @@ def test_cfn_json_that_does_not_parse_raises_rather_than_passing():
     nothing", and handing that verdict to a file nobody could read is the
     gate failing open."""
     with pytest.raises(ValueError, match="did not parse"):
-        handler._cfn_resources('{"Resources": {')
+        resources.cfn_resources('{"Resources": {')
 
 
 def test_cfn_sam_transform_is_read_without_expanding_it():
@@ -1173,7 +1174,7 @@ Resources:
       Runtime: python3.13
 """
 
-    assert handler._cfn_resources(template) == [
+    assert resources.cfn_resources(template) == [
         ("AWS::Serverless::Function", "Api")]
 
 

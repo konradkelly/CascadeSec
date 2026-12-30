@@ -431,14 +431,43 @@ def _function_bodies(name, *rels):
     return bodies
 
 
+CORE_MAPPING = "core/cascadesec_core/mapping.py"
+CORE_CHAIN = "core/cascadesec_core/chain.py"
+CORE_GATES = "core/cascadesec_core/gates.py"
+
+
+def _copy_of_the_cores(name, core, *rels):
+    """Whether each handler's `_name` is the core's `name`, for a rule that a
+    Lambda without the core in its zip keeps a copy of."""
+    original = _function_bodies(name, core)[core]
+    return _function_bodies(f"_{name}", *rels) == {rel: original for rel in rels}
+
+
+def test_remediation_agent_runs_the_cores_rules_not_copies():
+    """The other half of the tests below: they hold the other Lambdas'
+    copies to the core, which proves nothing about remediation-agent if it
+    keeps one of its own. Every core function it uses, it imports."""
+    tree = ast.parse((CORPUS.parent / "lambda/remediation-agent/handler.py").read_text(encoding="utf-8"))
+    defined = {n.name.lstrip("_") for n in tree.body if isinstance(n, ast.FunctionDef)} | {
+        t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    core = set()
+    for module in ("chain", "gates", "mapping", "resources"):
+        body = ast.parse((CORPUS.parent / f"core/cascadesec_core/{module}.py").read_text(encoding="utf-8")).body
+        core |= {n.name.lstrip("_") for n in body if isinstance(n, ast.FunctionDef)}
+        core |= {t.id for n in body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    assert not defined & core
+    imported = {a.name for n in tree.body if isinstance(n, ast.ImportFrom)
+                and (n.module or "").startswith("cascadesec_core.") for a in n.names}
+    assert {"awaits_fix", "content_sha256", "diff_sha256", "evaluate_self_check", "find_added_suppressions",
+            "find_dropped_resources", "is_position", "reopened_status", "stale_reason", "unified_diff"} <= imported
+
+
 def test_the_agent_and_the_gateway_hash_a_base_alike():
     """remediation-agent records the hash of the file a chain was drafted
     on; github-gateway hashes the PR head and posts only on a match. A drift
     fails closed -- every fix held as "the file has changed" -- which is
     safe, and looks exactly like a broken pipeline (write-back-spec §8)."""
-    bodies = _function_bodies("_content_sha256", "lambda/remediation-agent/handler.py",
-                              "lambda/github-gateway/handler.py")
-    assert len(set(bodies.values())) == 1, bodies
+    assert _copy_of_the_cores("content_sha256", CORE_CHAIN, "lambda/github-gateway/handler.py")
 
 
 def test_the_agent_and_the_gateway_agree_on_what_is_stale():
@@ -446,12 +475,7 @@ def test_the_agent_and_the_gateway_agree_on_what_is_stale():
     fix there is stale; remediation-agent reopens what it finds stale. A
     drift offers a button whose run leaves the file alone -- the §8 bug the
     check was added for -- or never offers it (write-back-spec §7)."""
-    bodies = _function_bodies("_stale_reason", "lambda/remediation-agent/handler.py",
-                              "lambda/github-gateway/handler.py")
-    assert len(set(bodies.values())) == 1, bodies
-
-
-CORE_MAPPING = "core/cascadesec_core/mapping.py"
+    assert _copy_of_the_cores("stale_reason", CORE_CHAIN, "lambda/github-gateway/handler.py")
 
 
 @pytest.mark.parametrize("core_name, local_name", [("candidates_for", "_candidates_for"),
@@ -498,12 +522,12 @@ def test_local_mode_and_mapping_agent_agree_on_constants():
 # ---------- C11: which findings get a fix (docs/completion.md phase 2 step 5) ----------
 #
 # The rule is the core's. mapping-agent imports it to list the files the
-# pipeline remediates; remediation-agent drafts by its copy, github-gateway
-# offers Draft fixes and selects files by its own, and none of those two
-# vendors the core yet. A drift between them lists a file whose run drafts
-# nothing, or offers a button whose run does nothing.
+# pipeline remediates, and remediation-agent to draft; github-gateway offers
+# Draft fixes and selects files by a copy, since it does not vendor the core
+# yet. A drift lists a file whose run drafts nothing, or offers a button
+# whose run does nothing.
 
-AWAITS_FIX_COPIES = ("lambda/remediation-agent/handler.py", "lambda/github-gateway/handler.py")
+AWAITS_FIX_COPIES = ("lambda/github-gateway/handler.py",)
 
 
 def test_every_copy_of_the_rule_is_the_cores():
@@ -530,20 +554,14 @@ def test_the_scanner_and_the_agent_agree_on_what_is_only_a_position():
     """iac-scanner replaces a position with the resource's logical id;
     remediation-agent ignores any that are left. One the agent took for a
     name would be "cleared" by a line inserted above it."""
-    bodies = _function_bodies("_is_position", "lambda/iac-scanner/handler.py",
-                              "lambda/remediation-agent/handler.py")
-    assert len(set(bodies.values())) == 1, bodies
-
-
-REOPEN_COPIES = ("lambda/remediation-agent/handler.py", "lambda/review-api/handler.py")
+    assert _copy_of_the_cores("is_position", CORE_GATES, "lambda/iac-scanner/handler.py")
 
 
 def test_every_reopen_goes_back_to_the_same_status():
     """remediation-agent reopens a stale fix, review-api the dependents of an
     edited or rejected one. Either sends a finding with no control back to
     raw, where its unmapped_reason decides whether it is drafted again."""
-    core = _function_bodies("reopened_status", CORE_MAPPING)[CORE_MAPPING]
-    assert _function_bodies("_reopened_status", *REOPEN_COPIES) == {rel: core for rel in REOPEN_COPIES}
+    assert _copy_of_the_cores("reopened_status", CORE_MAPPING, "lambda/review-api/handler.py")
 
 
 @pytest.mark.parametrize("name", ["plan_commit", "approved_tip", "_commit_diff",
@@ -564,10 +582,27 @@ def test_every_lambda_writes_diffs_alike():
     github-gateway the offer and review-api and the committer the commit
     preview. One copy that drops the no-newline marker gives a diff that
     does not apply again."""
-    bodies = _function_bodies("_unified_diff", "lambda/remediation-agent/handler.py",
-                              "lambda/review-api/handler.py", "lambda/github-gateway/handler.py",
+    assert _copy_of_the_cores("unified_diff", CORE_CHAIN, "lambda/review-api/handler.py",
+                              "lambda/github-gateway/handler.py", "lambda/github-committer/handler.py")
+
+
+def test_every_lambda_hashes_a_diff_alike():
+    """remediation-agent records each prerequisite's diff hash; review-api
+    and the committer compare it with the diff as it is now. A drift reads
+    every chained fix as built on an edited one."""
+    assert _copy_of_the_cores("diff_sha256", CORE_CHAIN, "lambda/review-api/handler.py",
                               "lambda/github-committer/handler.py")
-    assert len(set(bodies.values())) == 1, bodies
+
+
+def test_the_core_uses_no_cloud_sdk_and_reads_no_environment():
+    """portable-runtime-spec §2: what lets one core run in every runtime."""
+    allowed = {"collections", "dataclasses", "difflib", "hashlib", "json", "re", "threading", "cascadesec_core"}
+    for path in sorted((CORPUS.parent / "core/cascadesec_core").rglob("*.py")):
+        for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] \
+                if isinstance(n, ast.ImportFrom) else []
+            extra = {name.split(".")[0] for name in names} - allowed
+            assert not extra, f"{path.name} imports {extra}"
 
 
 def test_everyone_agrees_on_which_file_a_fix_edits():

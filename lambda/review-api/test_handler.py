@@ -1043,21 +1043,18 @@ def test_approve_is_blocked_with_reason_reopened_not_rejected(mock_table):
 
 
 def test_the_two_lambdas_hash_a_diff_identically():
-    """review-api compares the hash remediation-agent recorded. They are
-    separate deployables with no shared module, so the helper is duplicated
-    and a comment says it must stay identical. This is that comment,
-    enforced."""
+    """review-api compares the hash remediation-agent recorded, which it
+    takes from the core. This Lambda's zip does not carry the core yet, so
+    the helper is duplicated and a comment says it must stay identical. This
+    is that comment, enforced."""
     import importlib.util
     spec = importlib.util.spec_from_file_location(
-        "remediation_handler",
-        Path(__file__).parents[1] / "remediation-agent" / "handler.py",
-    )
-    remediation = importlib.util.module_from_spec(spec)
-    with patch.dict("sys.modules", {"anthropic": MagicMock()}):
-        spec.loader.exec_module(remediation)
+        "core_chain", Path(__file__).parents[2] / "core" / "cascadesec_core" / "chain.py")
+    chain = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(chain)
 
     diff = "--- a/main.tf\n+++ b/main.tf\n@@ -1 +1 @@\n-old\n+new\n"
-    assert handler._diff_sha256(diff) == remediation._diff_sha256(diff)
+    assert handler._diff_sha256(diff) == chain.diff_sha256(diff)
 
 
 def test_a_finding_with_no_dependents_is_untouched_by_an_edit(mock_table):

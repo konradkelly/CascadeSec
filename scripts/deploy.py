@@ -115,7 +115,7 @@ def packaged_paths(repo):
 # Zip-packaged Lambdas that import cascadesec_core. Terraform zips each from
 # build/<function>/ (portable-runtime-spec §8), and its precondition refuses
 # a directory that is not exactly package_sources' files, byte for byte.
-VENDORED_CORE = ("mapping-agent",)
+VENDORED_CORE = ("mapping-agent", "remediation-agent")
 
 
 def package_sources(repo, function):
