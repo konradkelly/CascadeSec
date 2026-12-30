@@ -74,9 +74,9 @@ def awaits_fix(finding):
     examined -- outside the files a GitHub run maps, or its mapping failed
     and will be retried -- so nothing has been decided about it yet.
 
-    remediation-agent and github-gateway keep copies, held to this one by
-    corpus/test_corpus.py: one drafts by it, the other offers Draft fixes by
-    it, and a drift offers a button whose run does nothing."""
+    remediation-agent drafts by this one. github-gateway offers Draft fixes
+    by a copy, held to it by corpus/test_corpus.py: a drift would offer a
+    button whose run does nothing."""
     status = finding.get("status")
     if status in ("mapped", "not-drafted"):
         return True
@@ -88,6 +88,6 @@ def reopened_status(finding):
     """The status a finding goes back to when its fix, or the fix that
     superseded it, is undone: mapped if it carries controls, raw if it
     never did. Raw keeps its unmapped_reason, so awaits_fix still says
-    whether it is drafted again. remediation-agent and review-api keep
-    copies, held to this one by corpus/test_corpus.py."""
+    whether it is drafted again. review-api keeps a copy, held to this one
+    by corpus/test_corpus.py."""
     return "mapped" if finding.get("control_mappings") else "raw"

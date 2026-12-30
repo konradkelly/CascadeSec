@@ -56,12 +56,9 @@ snapshot. The counts are cumulative across continuations for the same reason.
 """
 
 import collections
-import difflib
-import hashlib
 import json
 import logging
 import os
-import re
 import time
 import typing
 from datetime import datetime, timezone
@@ -69,6 +66,35 @@ from datetime import datetime, timezone
 import anthropic
 import boto3
 from botocore.exceptions import ClientError
+
+from cascadesec_core.chain import (
+    content_sha256 as _content_sha256,
+    diff_sha256 as _diff_sha256,
+    flagged_lines as _flagged_lines,
+    group_by_file as _group_by_file,
+    keep_json_layout as _keep_json_layout,
+    remediation_order as _remediation_order,
+    severity_rank as _severity_rank,
+    stale_reason as _stale_reason,
+    unified_diff as _unified_diff,
+)
+from cascadesec_core.gates import (
+    count_pairs as _count_pairs,
+    count_resource_triples as _count_resource_triples,
+    count_triples as _count_triples,
+    evaluate_self_check as _evaluate_self_check,
+    find_added_suppressions as _find_added_suppressions,
+    find_dropped_resources as _find_dropped_resources,
+    is_position as _is_position,
+)
+from cascadesec_core.mapping import (
+    DETECTION_ONLY_TARGET_TYPES,
+    awaits_fix as _awaits_fix,
+    reopened_status as _reopened_status,
+)
+from cascadesec_core.resources import (
+    required_inputs as _required_inputs,
+)
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -109,8 +135,6 @@ FINDING_TIME_RESERVE_MS = int(os.environ.get("FINDING_TIME_RESERVE_SECONDS", "69
 # per file because files are remediated in parallel (Map, concurrency 4) and
 # this invocation cannot see the others.
 MAX_DRAFTS_PER_FILE = int(os.environ.get("MAX_DRAFTS_PER_FILE", "8"))
-# Which findings the budget goes to first (_severity_rank).
-SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 s3 = boto3.client("s3")
 dynamodb = boto3.resource("dynamodb")
@@ -186,89 +210,6 @@ REMEDIATION_OUTPUT_SCHEMA = {
                  "required_elsewhere"],
     "additionalProperties": False,
 }
-
-# `resource "<type>" "<name>" {` -- enough for counting blocks; this is a
-# guard, not an HCL parser.
-RESOURCE_BLOCK_RE = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{', re.MULTILINE)
-
-# The Kubernetes equivalents, and the same deal: a guard, not a YAML parser.
-# There is no PyYAML in the runtime or the layer, and a parser would be the
-# wrong tool anyway -- a Helm template is not valid YAML until rendered, and
-# the guard has to hold on the file the agent actually edited. What it
-# needs is a document's `kind` and `metadata.name`, and both are structural
-# enough to read off the lines: a manifest's own `kind:` sits at column 0,
-# where a RoleBinding's `subjects[].kind` or a `roleRef.kind` is indented;
-# its own `metadata:` sits at column 0, where a pod template's is indented.
-# Documents are split on `---`. The \r? is for manifests committed from
-# Windows: the snapshot is the file as the repository holds it.
-K8S_DOC_SEPARATOR_RE = re.compile(r"^---[ \t]*\r?$", re.MULTILINE)
-K8S_KIND_RE = re.compile(r"^kind:[ \t]*(\S+)", re.MULTILINE)
-K8S_METADATA_RE = re.compile(r"^metadata:[ \t]*\r?$", re.MULTILINE)
-
-# Bicep. A guard, not a parser, for the same reason the Kubernetes one is:
-# pycep-parser lives in the scanner image next to checkov, not in this
-# function's runtime or layer.
-#
-# `resource <symbolicName> '<type>@<apiVersion>' = {`, with `= if (...)` and
-# `= [for x in y: {` variants after the closing quote and an `existing`
-# keyword before it -- none of which the match has to reach, so it stops at
-# the quote and all three forms are covered without enumerating them.
-# `^[ \t]*` rather than `^` so a nested child resource counts: deleting one
-# is the same class of edit as deleting a top-level one. `[ \t]` rather than
-# `\s` so a `\r` can never be eaten as the next line's indent.
-BICEP_RESOURCE_RE = re.compile(
-    r"^[ \t]*resource[ \t]+([A-Za-z_]\w*)[ \t]+'([^'@]+)@[^']*'", re.MULTILINE)
-# A module deploys a whole sub-template, so deleting one is more of this
-# gate's business than deleting a single resource, not less.
-BICEP_MODULE_RE = re.compile(
-    r"^[ \t]*module[ \t]+([A-Za-z_]\w*)[ \t]+'([^']+)'", re.MULTILINE)
-
-# CloudFormation, which is the first language whose guard has to read two
-# syntaxes for one target_type: a template is YAML or JSON, and both are
-# `cloudformation` to all three scanners. So the reader sniffs the content --
-# a template whose first non-space character is `{` is the JSON form -- and
-# there is no file_path in a structural reader's signature to decide it from
-# anyway.
-#
-# The JSON form is read by the stdlib, as ARM's is. The YAML form gets a
-# line-based reader for the reason the Kubernetes one has, plus a second that
-# is specific to CloudFormation: PyYAML is in neither this runtime nor its
-# layer, AND a template using the short-form intrinsics (`!Ref`, `!GetAtt`,
-# `!Sub`) is not loadable by a stock PyYAML at all -- those are unregistered
-# tags and safe_load raises on them. They are idiomatic in hand-written
-# templates, so a parser-based reader would raise on the ordinary case and
-# the gate would be an error rather than an answer.
-#
-# What it needs is each entry of the top-level `Resources:` mapping and that
-# entry's `Type:`. Both are structural: `Resources:` is at column 0, a logical
-# id sits at its first child indent, and the resource's own `Type:` sits at
-# the logical id's first child indent -- which is what keeps a nested `Type:`
-# out, and there are plenty (an ELBv2 listener's `DefaultActions: - Type:
-# forward`, an SSM association's, a CodePipeline stage's). Matching `Type:` at
-# any depth would count those as resources.
-CFN_RESOURCES_RE = re.compile(r"^Resources:[ \t]*\r?$", re.MULTILINE)
-# `Resources: {A: {Type: ...}}` -- YAML's flow style, which a line-based
-# reader cannot see into. Rare in a real template (it is the verbose section
-# by nature) but not invalid, and the failure mode is the one that matters:
-# the block form would not match, the reader would return no resources, and
-# "no resources" is indistinguishable from "this fix deletes nothing". So it
-# is detected and raised on rather than read -- the same call
-# _cfn_json_resources makes on a file that will not parse.
-CFN_RESOURCES_INLINE_RE = re.compile(r"^Resources:[ \t]*\S", re.MULTILINE)
-# A logical id is alphanumeric per CloudFormation's own rule, so this does not
-# have to tolerate the quoting a general YAML key would need.
-CFN_LOGICAL_ID_RE = re.compile(r"^[ \t]*([A-Za-z0-9]+):[ \t]*\r?$")
-CFN_TYPE_RE = re.compile(r"""^[ \t]*Type:[ \t]*['"]?([A-Za-z0-9:_-]+)""")
-
-
-# Never drafted by the template's name: fixed through the app's source
-# instead (the CDK section below). mapping-agent keeps the same set.
-DETECTION_ONLY_TARGET_TYPES = {"cdk", "pulumi"}
-
-# Triage reasons whose findings get no fix (C11). A copy of
-# cascadesec_core.mapping's, which mapping-agent runs; corpus/test_corpus.py
-# holds them equal.
-NO_FIX_REASONS = {"hygiene", "not-fixable"}
 
 
 def handler(event, context):
@@ -509,45 +450,6 @@ def _time_left_ms(context):
     if context is None:
         return float("inf")
     return context.get_remaining_time_in_millis()
-
-
-def _group_by_file(findings):
-    """Findings grouped by file, each group in a stable remediation order.
-
-    The order decides which fix every later fix is drafted against, so it has
-    to be deterministic: a re-run that shuffled it would produce a different
-    chain, and different diffs, from identical inputs. Most severe first,
-    because MAX_DRAFTS_PER_FILE runs out in this order: by position alone,
-    drafts for LOW findings used up a file's budget before a MEDIUM one was
-    reached (the regression subset of 2026-12-21, rds-literal-password).
-    Then by position in the file, and by identity to break ties between two
-    rules on one line.
-    """
-    groups = collections.defaultdict(list)
-    for finding in findings:
-        groups[finding["file"]].append(finding)
-    for file_path in sorted(groups):
-        yield file_path, sorted(groups[file_path], key=_remediation_order)
-
-
-def _severity_rank(finding):
-    """0 for CRITICAL to 3 for LOW; anything else, INFO, UNKNOWN or absent,
-    after them."""
-    return SEVERITY_RANK.get(str(finding.get("severity") or "").upper(), len(SEVERITY_RANK))
-
-
-def _remediation_order(finding):
-    line_range = finding.get("line_range") or []
-    start = line_range[0] if line_range else None
-    # Both halves of line_range can be null (a rule that names a file rather
-    # than a line), and DynamoDB hands the numbers back as Decimal.
-    return (
-        _severity_rank(finding),
-        int(start) if start is not None else 0,
-        finding.get("source", ""),
-        finding.get("rule_id", ""),
-        finding["finding_id"],
-    )
 
 
 def _remediate_finding(pr_id, finding, base_content, baseline_counts, applies_after, flagged="",
@@ -797,26 +699,6 @@ def _query_findings_on_file(pr_id, file_path):
     )
 
 
-def _stale_reason(finding, snapshot_sha256):
-    """Why this finding's fix can no longer land or be built on, or None.
-
-    Must stay identical to github-gateway's copy (corpus/test_corpus.py):
-    the gateway offers Draft fixes, and selects a file for it, exactly when
-    this would reopen something there. A fix only a person can move on
-    (needs-human-only, which a rejection also sets) is left alone, and so
-    are a committed fix and one the scan no longer reports.
-    """
-    fix = finding.get("proposed_fix") or {}
-    if (finding.get("status") not in ("fix-proposed", "resolved") or not fix.get("diff")
-            or fix.get("committed") or finding.get("no_longer_detected")):
-        return None
-    if not fix.get("base_sha256"):
-        return "it was drafted before fixes recorded the file they were drafted on"
-    if fix["base_sha256"] != snapshot_sha256:
-        return "the file has changed since it was drafted"
-    return None
-
-
 def _reopen_stale_fixes(pr_id, file_path, on_file):
     """Reopen this file's stale fixes, and return every finding reopened.
     Each goes back to mapped, or to raw if it never had a control
@@ -942,57 +824,6 @@ def _query_open_findings(pr_id, only_file=None):
         ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
     ) if _awaits_fix(f)]
-
-
-def _awaits_fix(finding):
-    """Whether this finding gets a fix drafted: it has none yet, and C11
-    does not exclude it -- mapped, not-drafted, or raw with a triage reason
-    outside NO_FIX_REASONS. Raw with no reason was never examined.
-
-    Must stay identical to cascadesec_core.mapping.awaits_fix, which
-    mapping-agent lists files by, and to github-gateway's copy, which
-    offers Draft fixes (corpus/test_corpus.py)."""
-    status = finding.get("status")
-    if status in ("mapped", "not-drafted"):
-        return True
-    reason = finding.get("unmapped_reason")
-    return status == "raw" and bool(reason) and reason not in NO_FIX_REASONS
-
-
-def _reopened_status(finding):
-    """mapped if the finding carries controls, raw if it never did. Must
-    stay identical to cascadesec_core.mapping.reopened_status and
-    review-api's copy (corpus/test_corpus.py)."""
-    return "mapped" if finding.get("control_mappings") else "raw"
-
-
-def _flagged_lines(original_content, finding, context=2):
-    """The finding's lines as they were in the file the scanner read, numbered.
-
-    A finding's line_range is relative to the pristine snapshot, but every
-    fix after the first in a file is drafted against the chain's content,
-    and a fix that inserts lines above the finding moves everything below it.
-    Observed on pugetscope-ctx-2: the first fix added a locals block near the
-    top, and the port-80 finding's "line 48" then pointed into the 6443
-    rule, which is what got fixed. The model is given the original text and
-    told to find it by content, not by number.
-
-    Empty when the finding has no line (some rules name a file) or the range
-    is off the end of the file, which is a different problem from drift and
-    is left to the model to notice.
-    """
-    line_range = finding.get("line_range") or []
-    start = line_range[0] if line_range else None
-    if start is None:
-        return ""
-    lines = original_content.splitlines()
-    start = int(start)
-    end = int(line_range[1]) if len(line_range) > 1 and line_range[1] is not None else start
-    if start < 1 or start > len(lines):
-        return ""
-    lo = max(start - context, 1)
-    hi = min(end + context, len(lines))
-    return "\n".join(f"{n}: {lines[n - 1]}" for n in range(lo, hi + 1))
 
 
 def _fetch_original_content(pr_id, file_path):
@@ -1234,476 +1065,8 @@ def _call_remediation_agent(finding, original_content, answers=None, flagged="")
                              call="redraft" if answers else "draft")
 
 
-# Directives that make a scanner stop reporting a finding without changing
-# any infrastructure. tfsec and checkov are what this project runs; trivy is
-# tfsec's successor and accepts the same comment under its own name.
-#
-# One set for every language rather than one per target_type, on purpose: a
-# marker is a substring of an added line, so the union costs nothing but a
-# held-for-review on the odd .tf file that gains a Kubernetes annotation,
-# while a per-language set is exactly the shape that fails open when a
-# language is added to the scanner and not here (multi-iac-spec §4). What
-# each language needs, so the set can be audited when one is added:
-#   Terraform/OpenTofu  -- HCL comments: tfsec:ignore, trivy:ignore,
-#                          checkov:skip, nosec.
-#   Kubernetes/Helm     -- trivy:ignore and checkov:skip work as YAML
-#                          comments too, and checkov additionally reads the
-#                          `checkov.io/skipN: CKV_K8S_..=reason` annotation
-#                          under metadata.annotations. The annotation is the
-#                          one that is not a comment, so it is the one an
-#                          HCL-shaped set misses.
-#   ARM                 -- strict JSON has no comment syntax at all, so every
-#                          marker above is unreachable by construction.
-#                          checkov reads a resource-level
-#                            "metadata": {"checkov": {"skip": [
-#                                {"id": "CKV_AZURE_3", "comment": "..."}]}}
-#                          -- measured 2026-09-22 against the pinned checkov
-#                          3.3.16: CKV_AZURE_3 moved from failed_checks to
-#                          skipped_checks. Its added lines carry the quoted
-#                          token "checkov" and NOT the substring
-#                          checkov:skip, so `"checkov"` is the entry that an
-#                          HCL- and YAML-shaped set misses. Trivy's only ARM
-#                          suppression is .trivyignore, a separate file the
-#                          agent cannot write: it returns one file's
-#                          corrected content and nothing else.
-#   ARM/Bicep (KICS)    -- KICS reads `kics-scan ignore-line`,
-#                          `ignore-block` and `disable=<query-id>` comments.
-#                          Measured 2026-09-23 against the pinned v2.1.20:
-#                          none of them are honoured on Bicep or ARM, so the
-#                          marker is decorative there today. It is in the set
-#                          anyway, for the reason the set is a union at all --
-#                          a marker that costs a held-for-review when it is
-#                          early is the right side to be wrong on, and this
-#                          one stops being decorative the moment KICS wires
-#                          comment handling into its Bicep parser.
-#   Bicep               -- // comments, so checkov:skip is reached as it is
-#                          in HCL and no entry is needed. Measured the same
-#                          day: the comment must sit INSIDE the resource
-#                          body to be honoured (above the declaration it is
-#                          ignored, as are `# checkov:skip` and a `//` with a
-#                          space). Either way the added line contains
-#                          checkov:skip, which is what this set matches on.
-#                          checkov-only language -- Trivy has no Bicep
-#                          scanner -- so there is no trivy:ignore to cover.
-#   CloudFormation      -- two suppression systems, and the YAML form of the
-#                          first is what an HCL-, YAML- and JSON-shaped set
-#                          still misses. checkov reads a resource-level
-#                            Metadata:
-#                              checkov:
-#                                skip:
-#                                  - id: CKV_AWS_18
-#                          whose added lines are `checkov:` and `skip:` on
-#                          separate lines. A marker is a substring of ONE
-#                          added line, so `checkov:skip` matches neither --
-#                          the token is `checkov:` with nothing after it, and
-#                          ARM's quoted `"checkov"` does not reach it either
-#                          because YAML does not quote its keys. So
-#                          `checkov:` is the entry, and it subsumes
-#                          `checkov:skip`, which is why that one is no longer
-#                          in the tuple: every line matching it matches this.
-#                          The JSON syntax of the same template is ARM's case
-#                          exactly and `"checkov"` already covers it.
-#                          Measured 2026-09-23 against the pinned checkov
-#                          3.3.16, the same confirmation shape ARM got on
-#                          2026-09-22: CKV_AWS_21 moved from failed_checks
-#                          to skipped_checks on a bucket carrying the block
-#                          above, while the other five checks on the same
-#                          file still failed.
-#                          cfn_nag is the second system --
-#                            Metadata:
-#                              cfn_nag:
-#                                rules_to_suppress:
-#                                  - id: W41
-#                          -- and is not a scanner this project runs. It is
-#                          in the set anyway, for the reason the KICS entry
-#                          is: an agent that writes a cfn_nag suppression
-#                          into a template has silenced *something* for a
-#                          reader downstream, and holding that for review is
-#                          the right side to be wrong on. Both keys are
-#                          listed because a template that already has the
-#                          block gets only the inner line added.
-#                          Trivy and KICS read their usual comments in the
-#                          YAML form (covered above) and cannot be
-#                          suppressed in the JSON form at all, which is ARM's
-#                          finding again: JSON has no comment syntax.
-#   CDK                 -- TypeScript, so the comment markers above reach
-#                          its comments; but a CDK app suppresses through the
-#                          template. `node.addMetadata('checkov', {skip: ...})`
-#                          and its cfn_nag twin write the CloudFormation block
-#                          above from code, with the token single-quoted (the
-#                          `'checkov'` entry) or as a key (`checkov:`, already
-#                          in). And cdk-nag, the CDK-native rule pack, has
-#                          `NagSuppressions.add*Suppressions` -- it does not
-#                          silence these scanners, but a fix that adds one has
-#                          silenced something for a reader, the reason the
-#                          cfn_nag entry is here.
-SUPPRESSION_MARKERS = ("tfsec:ignore", "trivy:ignore", "checkov:", "checkov.io/skip",
-                       '"checkov"', "'checkov'", "cfn_nag", "rules_to_suppress", "kics-scan",
-                       "nagsuppressions", "nosec")
-
-
-def _find_added_suppressions(diff_text):
-    """Suppression directives the fix would ADD, if any.
-
-    This is the one edit that defeats the integrity guarantee outright. The
-    self-check asks "does the scanner still report this finding" -- so a diff
-    that merely silences the rule clears the finding, introduces no new ones,
-    and comes back self_check_passed=true. The agent would earn a
-    scanner-verified badge for changing nothing.
-
-    Observed on real code: asked to fix a CRITICAL 0.0.0.0/0 ingress rule, the
-    agent left the CIDR untouched and added `#tfsec:ignore:` plus a confident
-    justification. It was caught only because that file happened to hold three
-    instances of the rule, so the rescan still reported it -- an accident, not
-    a defence, and one that _evaluate_self_check's occurrence counting now
-    (correctly) removes.
-
-    Enforced here rather than only forbidden in the prompt: the whole premise
-    of the project is that the model's output is checked by code, not trusted.
-
-    Only added lines are examined -- a suppression already in the file is the
-    author's decision and none of this function's business.
-    """
-    added = [
-        line[1:]
-        for line in diff_text.splitlines()
-        if line.startswith("+") and not line.startswith("+++")
-    ]
-    return [
-        line.strip()
-        for line in added
-        if any(marker in line.lower() for marker in SUPPRESSION_MARKERS)
-    ]
-
-
-def _find_dropped_resources(original_content, corrected_content, target_type):
-    """Resources the fix deletes outright, rather than tightening in place.
-
-    Deleting a resource always satisfies the self-check -- the finding is gone
-    because the thing that raised it is gone -- so the scanner cannot tell
-    "narrowed the CIDR" from "removed the rule". Those are different risk
-    classes, and only one of them can take a service down.
-
-    Observed on real code: asked to fix an open port 80 ingress rule, the
-    agent deleted it and asserted that certificate issuance used DNS-01. The
-    repo's cert-manager ClusterIssuer uses HTTP-01, which needs port 80
-    reachable, so applying it would have broken TLS renewal ~60 days later.
-    The self-check passed it cleanly.
-
-    Compared per resource *type*, not per address, so renaming a resource
-    (a delete plus an add, as in a legitimate
-    nodeport_from_internet -> nodeport_from_admin rescope) isn't mistaken for
-    a deletion. Returns the addresses that vanished ("<type>.<name>" for
-    Terraform, "<Kind>/<name>" for Kubernetes, "<type>/<name>" for ARM and
-    Bicep -- see TARGET_TYPE_ADDRESS_JOIN), so a reviewer sees which ones,
-    but only reports when the type's count actually falls.
-
-    Dispatches on target_type, and refuses one it has no reader for. The
-    HCL regex matches nothing in YAML, so without the dispatch an agent could
-    delete a whole Deployment and this would return [] -- the gate failing
-    open, which multi-iac-spec §4 names as worse than not scanning the
-    language at all. Raising keeps the admission list honest: a language
-    reaches here only once its reader exists.
-    """
-    reader = STRUCTURAL_READERS.get(target_type)
-    if reader is None:
-        raise ValueError(
-            f"no structural guard for target_type {target_type!r}; "
-            "a language is not admitted to remediation until one exists"
-        )
-    before, after = reader(original_content), reader(corrected_content)
-
-    before_types = collections.Counter(t for t, _ in before)
-    after_types = collections.Counter(t for t, _ in after)
-    if not any(after_types[t] < n for t, n in before_types.items()):
-        return []
-
-    vanished = set(before) - set(after)
-    shrunk = {t for t, n in before_types.items() if after_types[t] < n}
-    join = TARGET_TYPE_ADDRESS_JOIN.get(target_type, ".")
-    return sorted(f"{t}{join}{n}" for t, n in vanished if t in shrunk)
-
-
-def _hcl_resources(content):
-    """(type, name) per `resource` block."""
-    return RESOURCE_BLOCK_RE.findall(content)
-
-
-def _k8s_resources(content):
-    """(kind, name) per YAML document, read structurally (see K8S_KIND_RE).
-
-    A document with no column-0 `kind:` is not a manifest (a values file, a
-    comment-only trailer after the last `---`) and is skipped; one with a
-    kind but no readable name still counts, under an empty name, so deleting
-    it is not free. In a Helm template the name is often `{{ .Release.Name
-    }}`, which is fine -- it only has to be stable between the two versions.
-    """
-    found = []
-    for doc in K8S_DOC_SEPARATOR_RE.split(content):
-        kind = K8S_KIND_RE.search(doc)
-        if not kind:
-            continue
-        found.append((kind.group(1), _k8s_metadata_name(doc)))
-    return found
-
-
-def _k8s_metadata_name(doc):
-    """`metadata.name` of one document: the `name:` at the first child
-    indent of the column-0 `metadata:` block, stopping at the next column-0
-    line. `labels: {name: ..}` sits one indent deeper and is not it."""
-    meta = K8S_METADATA_RE.search(doc)
-    if not meta:
-        return ""
-    child_indent = None
-    for line in doc[meta.end():].splitlines()[1:]:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        if indent == 0:
-            break
-        if child_indent is None:
-            child_indent = indent
-        if indent == child_indent and line.lstrip().startswith("name:"):
-            return line.split(":", 1)[1].strip()
-    return ""
-
-
-def _arm_resources(content):
-    """(type, name) per ARM resource declaration, including nested children.
-
-    A real parser rather than the line-based reader Kubernetes uses, because
-    both of that reader's reasons are absent here: json is in the standard
-    library where PyYAML is in neither this runtime nor its layer, and there
-    is no ARM equivalent of an unrendered Helm template -- a file that is not
-    valid JSON is not an ARM template at all.
-
-    Raises rather than returning [] when it does not parse. An empty list
-    here means "this fix deletes nothing", and handing that verdict to a file
-    nobody could read is the gate failing open -- the thing the dispatch in
-    _find_dropped_resources exists to make impossible. A raise costs the one
-    finding an error_count and never a scanner-verified badge. In practice
-    the self-check returns on scan_errors before reaching this, because
-    iac-scanner reports an admitted .json that will not parse; this is the
-    backstop for when it does not.
-
-    `resources` is a list in every ARM schema up to languageVersion 1.0 and a
-    symbolic-name object from 2.0, so both are read. Child resources nest
-    under their parent's own `resources` and are reported under their own
-    declared type, uncomposed, which is enough for a count. A `copy` loop is
-    one declaration however many resources it deploys, which is what this
-    wants -- the gate counts what the file says, not what Azure would create.
-    """
-    try:
-        doc = json.loads(content)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError(
-            f"ARM template did not parse, so nothing can be proven about it: {exc}"
-        ) from exc
-    if not isinstance(doc, dict):
-        raise ValueError("ARM template is not a JSON object")
-    return _arm_resource_entries(doc.get("resources"))
-
-
-def _arm_resource_entries(resources):
-    """The `resources` of one template or one resource, recursively.
-
-    A name like "[parameters('storageAccountName')]" is kept verbatim, as the
-    Kubernetes reader keeps `{{ include "web.fullname" . }}`: it only has to
-    be stable between the two versions of the file.
-    """
-    found = []
-    if isinstance(resources, dict):
-        resources = list(resources.values())
-    if not isinstance(resources, list):
-        return found
-    for entry in resources:
-        if not isinstance(entry, dict):
-            continue
-        rtype = entry.get("type")
-        if not isinstance(rtype, str):
-            continue
-        name = entry.get("name")
-        found.append((rtype, name if isinstance(name, str) else ""))
-        found += _arm_resource_entries(entry.get("resources"))
-    return found
-
-
-def _bicep_resources(content):
-    """(type, symbolicName) per resource, plus ("module", name) per module.
-
-    The symbolic name rather than the deployed `name:` property, because it
-    is what the rest of the file refers to, it is on the declaration line,
-    and the deployed name is usually an interpolation anyway.
-
-    An `existing` reference counts: it is a declaration, and over-reporting
-    only ever holds a fix for review where under-reporting is the failure
-    this gate exists to prevent. Modules count under a synthetic "module"
-    type rather than under their path -- the comparison in
-    _find_dropped_resources is per type, and keying on the path would report
-    a legitimate re-point at a different module as a deletion, the same false
-    positive the rename case exists to avoid.
-    """
-    found = [(rtype, name) for name, rtype in BICEP_RESOURCE_RE.findall(content)]
-    found += [("module", name) for name, _path in BICEP_MODULE_RE.findall(content)]
-    return found
-
-
-def _cfn_resources(content):
-    """(type, logicalId) per CloudFormation resource, from either syntax.
-
-    A template is YAML or JSON and both are target_type `cloudformation`, so
-    unlike every reader above this one has to decide which it is holding. It
-    sniffs: a template whose first non-space character is `{` is JSON. The
-    signature carries no file_path, and the suffix would not settle it anyway
-    -- a .json template and a .yaml template are the same target.
-
-    Only the top-level `Resources:` mapping counts. A CloudFormation template
-    has no nesting to recurse into the way ARM does: a nested stack is an
-    `AWS::CloudFormation::Stack` resource pointing at another file, so it
-    counts once, as itself, which is what this gate wants. `Outputs`,
-    `Parameters`, `Mappings` and `Conditions` are not resources and deleting
-    one is not the edit this guard is looking for.
-
-    SAM is read by the same rule, and deliberately: a `Transform:
-    AWS::Serverless-2016-10-31` template declares `AWS::Serverless::Function`
-    under the same `Resources:` key, so the reader needs nothing added for it.
-    What it does NOT do is expand the transform -- one `AWS::Serverless::
-    Function` becomes a function, a role and often an API in the deployed
-    stack, and counting what CloudFormation would create rather than what the
-    file says would make every SAM fix look like a deletion. The Bicep reader
-    takes the same side on a `copy` loop.
-    """
-    if content.lstrip().startswith("{"):
-        return _cfn_json_resources(content)
-    return _cfn_yaml_resources(content)
-
-
-def _cfn_json_resources(content):
-    """The JSON syntax, read by the stdlib as ARM's is -- and it raises for
-    the same reason. An empty list means "this fix deletes nothing", and
-    handing that verdict to a file nobody could read is the gate failing
-    open."""
-    try:
-        doc = json.loads(content)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError(
-            f"CloudFormation template did not parse, so nothing can be "
-            f"proven about it: {exc}"
-        ) from exc
-    if not isinstance(doc, dict):
-        raise ValueError("CloudFormation template is not a JSON object")
-    resources = doc.get("Resources")
-    if not isinstance(resources, dict):
-        return []
-    found = []
-    for logical_id, body in resources.items():
-        rtype = body.get("Type") if isinstance(body, dict) else None
-        found.append((rtype if isinstance(rtype, str) else "", logical_id))
-    return found
-
-
-def _cfn_yaml_resources(content):
-    """The YAML syntax, read off the lines (see CFN_RESOURCES_RE).
-
-    A resource whose `Type:` cannot be read still counts, under an empty
-    type, exactly as the Kubernetes reader counts a document whose name it
-    cannot read: the alternative is that deleting a malformed resource is
-    free, which is this gate failing open on the one file most likely to
-    deserve a look.
-
-    Does not raise on unreadable YAML, where the JSON reader does. There is
-    nothing to raise on -- this never parses, it scans lines -- and the
-    Kubernetes precedent is the one that applies: iac-scanner parses what it
-    admitted and reports what it cannot read, so a broken template is already
-    a scan_error and the self-check returns before reaching here.
-    """
-    match = CFN_RESOURCES_RE.search(content)
-    if not match:
-        if CFN_RESOURCES_INLINE_RE.search(content):
-            raise ValueError(
-                "CloudFormation `Resources:` is written in YAML flow style, "
-                "which this reader cannot see into; nothing can be proven "
-                "about it"
-            )
-        return []
-    # The `Resources:` block: everything up to the next column-0 line, which
-    # is the next top-level section (`Outputs:`, `Parameters:`) or EOF.
-    block = []
-    for line in content[match.end():].splitlines()[1:]:
-        if line.strip() and not line.startswith((" ", "\t")):
-            break
-        block.append(line)
-
-    found, child_indent, current = [], None, None
-    for line in block:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip(" \t"))
-        if child_indent is None:
-            child_indent = indent
-        if indent == child_indent:
-            logical_id = CFN_LOGICAL_ID_RE.match(line)
-            # A line at this indent that is not a logical id ends the
-            # previous resource without starting one: the block is not the
-            # shape this reader understands, and guessing would be worse.
-            current = None
-            if logical_id:
-                current = [logical_id.group(1), "", None]
-                found.append(current)
-        elif current is not None and indent > child_indent:
-            # The resource's own keys sit at ITS first child indent. `Type:`
-            # anywhere deeper belongs to a property (an ELBv2 listener's
-            # DefaultActions, a CodePipeline stage) and is not this
-            # resource's type.
-            if current[2] is None:
-                current[2] = indent
-            if indent == current[2] and not current[1]:
-                rtype = CFN_TYPE_RE.match(line)
-                if rtype:
-                    current[1] = rtype.group(1)
-    return [(rtype, logical_id) for logical_id, rtype, _ in found]
-
-
-K8S_TARGET_TYPES = ("kubernetes", "helm")
-# target_type -> reader. Adding a language to the scanner's admission list
-# means adding it here, or _find_dropped_resources refuses it.
-STRUCTURAL_READERS = {
-    "terraform": _hcl_resources,
-    "opentofu": _hcl_resources,
-    **{t: _k8s_resources for t in K8S_TARGET_TYPES},
-    "arm": _arm_resources,
-    "bicep": _bicep_resources,
-    "cloudformation": _cfn_resources,
-}
-# How an address is written back to a reviewer, per language. Terraform's own
-# form is type.name and Kubernetes' is Kind/name. ARM and Bicep both take the
-# slash: an ARM type already contains dots (Microsoft.Storage/storageAccounts),
-# so a dot join would read as part of the type, where a slash makes the
-# address look like the resource id the reviewer already knows. CloudFormation
-# takes it for the same reason and more so -- AWS::S3::Bucket is already two
-# colons deep, and AWS::S3::Bucket/LogsBucket reads the way the console's
-# resource list does.
-TARGET_TYPE_ADDRESS_JOIN = {
-    **{t: "/" for t in K8S_TARGET_TYPES},
-    "arm": "/",
-    "bicep": "/",
-    "cloudformation": "/",
-}
-
-
 def _compute_diff(original_content, corrected_content, file_path):
     return _unified_diff(original_content, corrected_content, file_path)
-
-
-def _unified_diff(before, after, path):
-    """A unified diff from a/path to b/path that patch and git apply accept.
-    difflib leaves a last line that has no newline unterminated, so the next
-    line of the diff runs into it and the diff no longer parses; the standard
-    marker goes after such a line instead."""
-    return "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
-                   for line in difflib.unified_diff(
-                       before.splitlines(keepends=True), after.splitlines(keepends=True),
-                       fromfile=f"a/{path}", tofile=f"b/{path}"))
 
 
 def _self_check_prefix(pr_id, finding_id):
@@ -1748,236 +1111,6 @@ def _invoke_self_check(pr_id, finding_id):
     # scan_errors is absent from responses produced before the scanner reported
     # it; treated as "none known" rather than defaulting the check to failed.
     return result["findings"], result.get("scan_errors") or []
-
-
-def _count_pairs(findings):
-    """Occurrence counts by (source, rule_id), one per finding id.
-
-    The scanner's raw list and the table disagree about how many findings a
-    file has: _write_findings keeps one record per id, and an id hashes the
-    location but not the resource, so a rule that fires several times at one
-    line range -- Trivy's AWS-0038 once per missing EKS log type, five at the
-    same cluster -- is five in a scan response and one in the table. A
-    baseline read from the table compared against a rescan counted raw saw
-    "four new findings" on every fix to terragoat's eks.tf (2026-09-18), and
-    no fix to that file could pass. Counting both sides the way the table
-    does is the comparison that means something; ids are the unit everywhere
-    else in this project. Findings without an id (the tests' stubs) are
-    counted as they come.
-    """
-    seen = set()
-    counts = collections.Counter()
-    for f in findings:
-        finding_id = f.get("finding_id")
-        if finding_id is not None:
-            if finding_id in seen:
-                continue
-            seen.add(finding_id)
-        counts[(f["source"], f["rule_id"])] += 1
-    return counts
-
-
-def _count_resource_triples(findings):
-    """(source, rule_id, resource) occurrence counts, one per finding id, for
-    every finding that names its resource.
-
-    Counts by (source, rule_id) cannot say *which* instance of a rule a fix
-    removed, only that there is one fewer. That was enough while the rule
-    reaching zero was the question. It is not enough to tell that a rule is
-    already settled for the resource this finding is about: terragoat's
-    s3.tf (2026-09-21) holds five buckets, CKV2_AWS_6's fix for each added a
-    fully configured public-access block, and that also satisfies Trivy's
-    four block-public-access rules on that bucket -- but takes AWS-0086
-    from 5 to 4, never to 0, so each of the thirteen findings a chained
-    fix had already resolved was drafted anyway, the model returned the file
-    unchanged, and `rescan < baseline` scored it as a fix that failed. The
-    resource address is what tells those thirteen apart from the ones still
-    firing on a bucket nothing has touched.
-
-    Nor can it tell that a fix cleared the right instance, which is why
-    _evaluate_self_check asks this too, and why these are counts: a
-    resource can carry one rule more than once (two open ingress rules in
-    one security group), and fixing one of them is progress on it.
-
-    A finding without a resource (a secret, or a record from before the
-    scanner carried the field) is not counted, and neither is one whose
-    resource is a position (_is_position). The count by rule still covers
-    both, in the supersede and in the self-check.
-    """
-    named = [f for f in findings if not _is_position(f)]
-    return collections.Counter({
-        triple: n for triple, n in _count_triples(named).items() if triple[2]
-    })
-
-
-def _keep_json_layout(original, corrected, file_path):
-    """The draft re-indented like the original when the model returned a
-    JSON file spread over many lines as one line. Trivy 0.74's CloudFormation
-    parser panics on some one-line templates (slice bounds out of range in
-    its S3 bucket policy adapter; cfn-json-syntax, fixeval-20261221-cases-1,
-    all three drafts), and a one-line rewrite makes a diff nobody can review
-    (tf-json-unencrypted-bucket, 2026-11-22). Same keys, order and values;
-    only the layout changes. Anything else is returned as it came."""
-    if (not file_path.lower().endswith(".json") or original.strip().count("\n") < 2
-            or "\n" in corrected.strip()):
-        return corrected
-    try:
-        data = json.loads(corrected)
-    except ValueError:
-        return corrected
-    indent = re.search(r"\n([ \t]+)\S", original)
-    laid_out = json.dumps(data, indent=indent.group(1) if indent else 2, ensure_ascii=False)
-    return laid_out + ("\n" if original.endswith("\n") else "")
-
-
-def _required_inputs(content, file_path):
-    """Names of the parameters or variables the file declares with no
-    default, for the languages that have them: Terraform and OpenTofu
-    variables, CloudFormation and ARM parameters, Bicep params. Empty for
-    anything else, or a file that does not parse."""
-    name = file_path.lower()
-    try:
-        if name.endswith((".tf.json", ".tofu.json")):
-            variables = json.loads(content).get("variable") or {}
-            if isinstance(variables, list):
-                variables = {k: v for item in variables for k, v in item.items()}
-            return {k for k, v in variables.items() if "default" not in (v or {})}
-        if name.endswith((".tf", ".tofu")):
-            return _hcl_required_variables(content)
-        if name.endswith(".bicep"):
-            return {m.group(1) for m in re.finditer(r"(?m)^\s*param\s+(\w+)\s+([^\n=]*)$", content)
-                    if not m.group(2).rstrip().endswith("?")}
-        if name.endswith((".json", ".template")) and content.lstrip().startswith("{"):
-            data = json.loads(content)
-            if isinstance(data.get("parameters"), dict):
-                return {k for k, v in data["parameters"].items() if "defaultValue" not in (v or {})}
-            if isinstance(data.get("Parameters"), dict):
-                return {k for k, v in data["Parameters"].items() if "Default" not in (v or {})}
-            return set()
-        if name.endswith((".yaml", ".yml", ".template")):
-            return _cfn_yaml_required_parameters(content)
-    except (ValueError, AttributeError):
-        return set()
-    return set()
-
-
-def _hcl_required_variables(content):
-    required = set()
-    for m in re.finditer(r'(?m)^\s*variable\s+"([^"]+)"\s*\{', content):
-        depth, i = 1, m.end()
-        while i < len(content) and depth:
-            depth += {"{": 1, "}": -1}.get(content[i], 0)
-            i += 1
-        body = content[m.end():i - 1]
-        if not re.search(r"(?m)^\s*default\s*=", body):
-            required.add(m.group(1))
-    return required
-
-
-def _cfn_yaml_required_parameters(content):
-    """A CloudFormation template's parameters with no Default, read by
-    indentation: the Lambda has no YAML parser, and CloudFormation's tags
-    (!Ref) would need a custom one."""
-    lines = content.splitlines()
-    try:
-        start = next(i for i, l in enumerate(lines) if re.match(r"Parameters\s*:\s*$", l))
-    except StopIteration:
-        return set()
-    params, current, indent = {}, None, None
-    for line in lines[start + 1:]:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        if not line[0].isspace():
-            break
-        depth = len(line) - len(line.lstrip())
-        indent = depth if indent is None else indent
-        key = re.match(r"\s*([\w-]+)\s*:(.*)$", line)
-        if depth == indent and key:
-            current = key.group(1)
-            params[current] = "Default" in key.group(2)
-        elif current and re.match(r"\s+Default\s*:", line):
-            params[current] = True
-    return {k for k, has_default in params.items() if not has_default}
-
-
-def _is_position(finding):
-    """Whether this finding's `resource` is "<file>:5-8": where Trivy found a
-    resource it did not name. The scanner replaces these with the logical id
-    (_name_cfn_resources), but records written before it did, and a template
-    it could not read, still carry them. Must stay identical to iac-scanner's
-    copy (corpus/test_corpus.py)."""
-    resource = finding.get("resource") or ""
-    prefix = f"{finding.get('file')}:"
-    return resource.startswith(prefix) and bool(re.fullmatch(r"\d+(-\d+)?", resource[len(prefix):]))
-
-
-def _evaluate_self_check(finding, rescan_findings, baseline_counts, baseline_triples=None):
-    target_pair = (finding["source"], finding["rule_id"])
-    rescan_counts = _count_pairs(rescan_findings)
-
-    # Occurrence counts, not mere presence. A file can hold several instances
-    # of one rule, and fixing the flagged instance leaves the others firing --
-    # presence alone would report a real fix as uncleared. The inverse matters
-    # more: a rule appearing fewer times than before means an instance
-    # genuinely went away, which presence can't see at all.
-    cleared = rescan_counts[target_pair] < baseline_counts[target_pair]
-
-    # And fewer on the flagged resource, not merely somewhere in the file.
-    # The count by rule cannot say which instance went away: with two open
-    # security groups in one file and the finding on the first, a fix that
-    # narrows the second takes the rule from 2 to 1 and passed. Both counts
-    # have to fall, because the resource's alone would pass a fix that
-    # renames the flagged resource and leaves it open -- the old address
-    # stops firing, the new one fires in its place, and only the count by
-    # rule sees that nothing went away.
-    # Asked only when the baseline holds this finding on its resource. A
-    # finding without one, or a baseline from a scanner that did not carry
-    # the field, is judged by the count by rule alone, as it always was.
-    target_triple = target_pair + (finding.get("resource"),)
-    if baseline_triples and baseline_triples[target_triple]:
-        rescan_triples = _count_resource_triples(rescan_findings)
-        cleared = cleared and rescan_triples[target_triple] < baseline_triples[target_triple]
-
-    # "New" covers a rule absent from the baseline *and* extra instances of one
-    # already there -- a fix that doubles an existing problem isn't clean.
-    new_pairs = {
-        pair for pair, n in rescan_counts.items() if n > baseline_counts.get(pair, 0)
-    }
-    # And a rule now firing on a resource it did not fire on before, though
-    # its count did not rise. A fix that adds a resource can move a rule onto
-    # it: a logging fix adds a log bucket with no logging of its own, and the
-    # logging rules leave the bucket that was fixed for the one it added
-    # (cfn-names-1, 2026-12-20). The count stays put, so without this the
-    # same edit passed for one scanner's logging rule and was held for
-    # another's. Only for a rule whose every baseline instance names its
-    # resource: one stored with a position, or with none, cannot be matched
-    # to the rescan's, and would look moved when it was only named
-    # (_count_resource_triples, _is_position).
-    moved = set()
-    if baseline_triples:
-        named = collections.Counter()
-        for (source, rule_id, _), n in baseline_triples.items():
-            named[(source, rule_id)] += n
-        moved = {
-            triple for triple in _count_resource_triples(rescan_findings)
-            if not baseline_triples[triple] and triple[:2] not in new_pairs
-            and triple[:2] != target_pair
-            and named[triple[:2]] == baseline_counts.get(triple[:2], 0)
-        }
-    no_new_findings = not new_pairs and not moved
-
-    self_check_passed = cleared and no_new_findings
-    self_check_new_findings = sorted(
-        [f"{source}:{rule_id}" for source, rule_id in new_pairs]
-        + [f"{source}:{rule_id} on {resource}" for source, rule_id, resource in moved])
-    # cleared is returned separately from self_check_passed because a failed
-    # self-check has two different meanings a reviewer needs told apart: the
-    # fix missed the original finding entirely (cleared=False), or it cleared
-    # the original but brought new findings with it (cleared=True) -- the
-    # latter is often one edit away from passing, the former is not. Losing
-    # this distinction and collapsing both into "self-check failed" is
-    # actively misleading, not just less informative.
-    return self_check_passed, self_check_new_findings, cleared
 
 
 def _write_superseded(finding, superseded_by):
@@ -2089,28 +1222,6 @@ def _record_rationale(remediation, **context):
     if empty:
         logger.warning("draft came back without a rationale: %s", context)
     return remediation
-
-
-def _diff_sha256(diff_text):
-    """Hash of a fix's diff, recorded by every fix drafted on top of it.
-
-    Hashing the diff rather than the resulting file content is deliberate: the
-    alternative would make review-api reconstruct the base by applying the
-    approved chain, i.e. implement diff application inside a Lambda. Because
-    applies_after carries the cumulative chain rather than just the immediate
-    predecessor, matching every recorded hash is enough to prove the composed
-    base is bit-identical -- each fix's output is fixed by its own base and
-    diff, and the first base is the scan snapshot, which is written once per
-    run into a versioned bucket. See docs/fix-chain-review-spec.md §3.
-    """
-    return hashlib.sha256(diff_text.encode("utf-8")).hexdigest()
-
-
-def _content_sha256(content):
-    """Hash of a snapshot file's text. Must stay identical to
-    github-gateway's helper of the same name, which hashes the file at the
-    PR head to compare with it."""
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
 def _write_result(
@@ -2435,20 +1546,6 @@ def _cdk_draft(pr_id, source, run, state, path, group, attempt, introduced=None,
             "attempt": attempt,
         },
     }
-
-
-def _count_triples(findings):
-    """(source, rule_id, resource) occurrence counts, one per finding id --
-    _count_pairs's rule, with the resource: a CDK finding's resource is its
-    construct path, which survives a re-synth where template lines do not."""
-    seen, counts = set(), collections.Counter()
-    for f in findings:
-        if f.get("finding_id") is not None:
-            if f["finding_id"] in seen:
-                continue
-            seen.add(f["finding_id"])
-        counts[(f["source"], f["rule_id"], f.get("resource") or "")] += 1
-    return counts
 
 
 def _construct_paths(prefix, templates):

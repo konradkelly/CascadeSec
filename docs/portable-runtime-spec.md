@@ -343,7 +343,8 @@ This is also when mapping-agent's `_unmapped_reason` gets its shared home
     that `origin/main` has and the working tree lacks, since Terraform's
     list of the core's files would just be shorter.
 
-The other six zips stay single files until each one first imports the core
+remediation-agent's zip is built the same way since 2026-12-30, when it
+first imported the core. The other five stay single files until each one does
 (phase 3): moving them now would change their code hashes for nothing.
 
 ## 9. What changes elsewhere
@@ -386,7 +387,7 @@ The other six zips stay single files until each one first imports the core
 | P3 | RecordStore keeps the pk/sk item model; explicit operations replace expression strings (§3) | Proposed: readers and the dashboard unchanged |
 | P4 | §4's conformance suite gates every RecordStore adapter, DynamoDB's included | Proposed |
 | P5 | Portable hosted on containers, Postgres and S3-compatible storage, not per-cloud native adapters (§7) | **Past 1.0**, 2026-10-31 (Konrad, `docs/completion.md` C7). The design stands if it is reopened |
-| P6 | Vendor the core into each Lambda zip (§8) | Built 2026-10-31 for mapping-agent, from a build directory the deploy guard assembles |
+| P6 | Vendor the core into each Lambda zip (§8) | Built 2026-10-31 for mapping-agent, from a build directory the deploy guard assembles, and 2026-12-30 for remediation-agent |
 | P7 | Local review through `cascadesec serve` and the existing commands, not a second review path (§5) | **Revised 2026-11-28** (Konrad, `docs/completion.md` C14): `cascadesec apply` comes first and approves through the core's review rules, so no rule is written twice; `serve` and the existing commands follow it |
 | P8 | Model provider is configuration: Anthropic API, Bedrock or Vertex (§6) | **Past 1.0** for Bedrock and Vertex, 2026-11-28 (Konrad, `docs/completion.md` C8): configuration only, never tested. The design stands if it is reopened |
 | P9 | Lower S7 and phase M's priority (§9) | Accepted 2026-10-31 (Konrad): this runtime before the CLI's remote scans |
@@ -448,6 +449,19 @@ Each phase leaves the AWS runtime working and deployed.
    the scanner's write path moves with phase 5, which writes findings
    through it (completion C10, C14). Until 2026-11-28 the order was
    mapping, the write path, remediation, then review.
+
+   **Remediation's decisions moved 2026-12-30**, the first of two parts:
+   - **What moved:** 43 functions and constants, into `resources.py` (what a
+     file declares), `gates.py` (suppressions, deletions, the self-check's
+     verdict) and `chain.py` (order, diffs, hashes, staleness). They take
+     what they need as arguments and do no I/O.
+   - **Checked:** each is the same code as before but for its name, by
+     comparing the two syntax trees, and the handler's 199 tests passed
+     before any of them was edited. The copies github-gateway, review-api,
+     github-committer and iac-scanner keep are now held to the core's.
+   - **Next:** the drafting loop, with its records, files, scanner, model
+     and context-agent behind ports. Two prompts and the CDK path go with
+     it.
 4. **Local stores.** SQLite and directory adapters pass the same suite. The
    directory one was built with phase 2, 2026-12-28.
 5. **`cascadesec run`.** In-process Runner, scan and map by lookup, with the

@@ -41,8 +41,9 @@ def root(tmp_path):
     (tmp_path / "terraform").mkdir()
     (tmp_path / "terraform" / "terraform.tfvars").write_text(FULL_TFVARS)
     # What assemble() copies into build/ before a plan.
-    (tmp_path / "lambda" / "mapping-agent").mkdir(parents=True)
-    (tmp_path / "lambda" / "mapping-agent" / "handler.py").write_bytes(b"import cascadesec_core\r\n")
+    for function in deploy.VENDORED_CORE:
+        (tmp_path / "lambda" / function).mkdir(parents=True)
+        (tmp_path / "lambda" / function / "handler.py").write_bytes(b"import cascadesec_core\r\n")
     (tmp_path / "core" / "cascadesec_core").mkdir(parents=True)
     (tmp_path / "core" / "cascadesec_core" / "__init__.py").write_bytes(b"")
     (tmp_path / "core" / "cascadesec_core" / "mapping.py").write_bytes(b"UNREVIEWED = 'unreviewed'\n")
@@ -240,14 +241,15 @@ def test_a_core_file_missing_here_is_named(tmp_path):
 
 # ---------- build/: the Lambdas that vendor the core ----------
 
-def test_a_plan_assembles_the_build_directory_first(root):
-    stale = root / "build" / "mapping-agent" / "left_over.py"
+@pytest.mark.parametrize("function", deploy.VENDORED_CORE)
+def test_a_plan_assembles_the_build_directory_first(root, function):
+    stale = root / "build" / function / "left_over.py"
     stale.parent.mkdir(parents=True)
     stale.write_text("from an earlier run")
     code, runner, out = run_main(root, RESTORE)
 
-    assert code == 0 and "build: assembled build/mapping-agent" in out
-    built = root / "build" / "mapping-agent"
+    assert code == 0 and f"build/{function}" in out
+    built = root / "build" / function
     assert sorted(p.relative_to(built).as_posix() for p in built.rglob("*") if p.is_file()) == [
         "cascadesec_core/__init__.py", "cascadesec_core/mapping.py", "handler.py"]
     # Byte copies: line endings and all, as the precondition's hashes need.
@@ -290,7 +292,7 @@ def test_the_guard_compares_every_file_a_zip_is_built_from():
     is the case that brought this in: it is vendored into zips (portable-
     runtime-spec §8), so it is packaged code like any handler."""
     zipped = zipped_files()
-    assert "lambda/mapping-agent/handler.py" in zipped
+    assert {"lambda/mapping-agent/handler.py", "lambda/remediation-agent/handler.py"} <= zipped
     assert "core/cascadesec_core/mapping.py" in zipped
     assert zipped <= set(deploy.packaged_paths(REPO)), zipped - set(deploy.packaged_paths(REPO))
 

@@ -727,6 +727,12 @@ Each step leaves the AWS runtime working and deployed.
    run phase 2's subset against the deployed stack, and run it again after
    the moved code is deployed. The two must agree within the run-to-run
    spread phase 2 measured.
+
+   The runs of 2026-12-24 (`regress-20261224-1406-*`) are the "before": no
+   prompt, model, gate or corpus entry has changed since. Remediation moves
+   in two parts, its decisions first (portable-runtime-spec §12, built
+   2026-12-30) and then the drafting loop, and the subset runs after each
+   is deployed.
 4. **SQLite RecordStore** passing G1-G9, as the DynamoDB adapter does.
 5. **`cascadesec run`**: the scanner image, then the candidate controls by
    lookup, then `--fix` with the self-check through the scanner image, all

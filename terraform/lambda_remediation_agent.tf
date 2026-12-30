@@ -2,10 +2,33 @@
 # declared in lambda_mapping_agent.tf rather than declaring a second copy --
 # that layer's description already anticipated this second consumer.
 
+# The handler, and cascadesec_core vendored beside it, built and checked as
+# mapping-agent's zip is: lambda_mapping_agent.tf says why there is a build
+# directory, and why the precondition compares it byte for byte.
+locals {
+  remediation_agent_build = "${path.module}/../build/remediation-agent"
+  remediation_agent_files = merge(
+    { "handler.py" = "${path.module}/../lambda/remediation-agent/handler.py" },
+    { for f in fileset("${path.module}/../core", "cascadesec_core/**/*.py") : f => "${path.module}/../core/${f}" },
+  )
+}
+
 data "archive_file" "remediation_agent_handler" {
-  type        = "zip"
-  source_file = "${path.module}/../lambda/remediation-agent/handler.py"
-  output_path = "${path.module}/../lambda/remediation-agent/handler.zip"
+  type             = "zip"
+  source_dir       = local.remediation_agent_build
+  output_path      = "${path.module}/../lambda/remediation-agent/handler.zip"
+  output_file_mode = "0644"
+
+  lifecycle {
+    precondition {
+      condition = (
+        fileset(local.remediation_agent_build, "**") == toset(keys(local.remediation_agent_files))
+        && alltrue([for rel, src in local.remediation_agent_files :
+        try(filesha256("${local.remediation_agent_build}/${rel}") == filesha256(src), false)])
+      )
+      error_message = "build/remediation-agent is not lambda/remediation-agent/handler.py plus core/cascadesec_core. scripts/deploy.py assembles it before planning: deploy through it, not with terraform directly."
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "remediation_agent" {
