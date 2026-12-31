@@ -446,20 +446,20 @@ def _copy_of_the_cores(name, core, *rels):
 def test_remediation_agent_runs_the_cores_rules_not_copies():
     """The other half of the tests below: they hold the other Lambdas'
     copies to the core, which proves nothing about remediation-agent if it
-    keeps one of its own. Every core function it uses, it imports."""
+    keeps one of its own. It runs the core's loop, and defines nothing the
+    core offers (its public names: a copy was always `_name` for `name`)."""
     tree = ast.parse((CORPUS.parent / "lambda/remediation-agent/handler.py").read_text(encoding="utf-8"))
     defined = {n.name.lstrip("_") for n in tree.body if isinstance(n, ast.FunctionDef)} | {
         t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
     core = set()
-    for module in ("chain", "gates", "mapping", "resources"):
-        body = ast.parse((CORPUS.parent / f"core/cascadesec_core/{module}.py").read_text(encoding="utf-8")).body
-        core |= {n.name.lstrip("_") for n in body if isinstance(n, ast.FunctionDef)}
+    for path in sorted((CORPUS.parent / "core/cascadesec_core").glob("*.py")):
+        body = ast.parse(path.read_text(encoding="utf-8")).body
+        core |= {n.name for n in body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")}
         core |= {t.id for n in body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
-    assert not defined & core
+    assert not defined & core - {"logger"}
     imported = {a.name for n in tree.body if isinstance(n, ast.ImportFrom)
                 and (n.module or "").startswith("cascadesec_core.") for a in n.names}
-    assert {"awaits_fix", "content_sha256", "diff_sha256", "evaluate_self_check", "find_added_suppressions",
-            "find_dropped_resources", "is_position", "reopened_status", "stale_reason", "unified_diff"} <= imported
+    assert "remediate" in imported
 
 
 def test_the_agent_and_the_gateway_hash_a_base_alike():
@@ -596,7 +596,8 @@ def test_every_lambda_hashes_a_diff_alike():
 
 def test_the_core_uses_no_cloud_sdk_and_reads_no_environment():
     """portable-runtime-spec §2: what lets one core run in every runtime."""
-    allowed = {"collections", "dataclasses", "difflib", "hashlib", "json", "re", "threading", "cascadesec_core"}
+    allowed = {"collections", "dataclasses", "datetime", "difflib", "hashlib", "json", "logging", "re", "threading",
+               "typing", "cascadesec_core"}
     for path in sorted((CORPUS.parent / "core/cascadesec_core").rglob("*.py")):
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] \
@@ -636,7 +637,9 @@ def test_the_receiver_and_the_gateway_agree_on_the_check_run():
 # S3 answers a read of a missing key with NoSuchKey only to a role that may
 # list the bucket, and with AccessDenied otherwise. A read sends no prefix,
 # so a grant conditioned on s3:prefix does not count. A handler's own tests
-# cannot see this: their fake S3 says NoSuchKey whatever the policy.
+# cannot see this: their fake S3 says NoSuchKey whatever the policy. A handler
+# expects a missing file by catching NoSuchKey itself, or by reading through
+# S3BlobStore, which turns that error into the core's NotFound.
 
 def _statements_granting_list(function):
     """The s3:ListBucket statements in a function's policy document."""
@@ -652,8 +655,9 @@ def _statements_granting_list(function):
 def test_a_handler_that_expects_a_missing_file_may_list_the_bucket():
     # sandbox-dispatch reads the sandbox's bucket, under its own root's policy.
     expecting = sorted(p.parent.name for p in (CORPUS.parent / "lambda").glob("*/handler.py")
-                       if "NoSuchKey" in p.read_text(encoding="utf-8") and p.parent.name != "sandbox-dispatch")
-    assert expecting == ["github-committer", "github-gateway", "iac-scanner", "review-api"]
+                       if re.search("NoSuchKey|S3BlobStore", p.read_text(encoding="utf-8"))
+                       and p.parent.name != "sandbox-dispatch")
+    assert expecting == ["github-committer", "github-gateway", "iac-scanner", "remediation-agent", "review-api"]
     for function in expecting:
         assert any("condition" not in s for s in _statements_granting_list(function)), function
 

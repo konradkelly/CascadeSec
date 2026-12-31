@@ -19,8 +19,8 @@ So this script checks, in order, and stops at the first failure:
   1. terraform.tfvars sets every variable that gates resources
      (REQUIRED_VARIABLES). A missing one is named, with what it would cost.
   2. The code Terraform packages from disk -- the root's *.tf, every
-     lambda/*/handler.py, and core/cascadesec_core, which is vendored into
-     the zips that import it -- matches --ref (default origin/main).
+     lambda/*/handler.py, and the packages under core/ that are vendored
+     into the zips that import them -- matches --ref (default origin/main).
      archive_file zips whatever is on disk, so an uncommitted edit would
      otherwise ship without anyone deciding to. --allow-local-changes
      overrides it. Then the Lambdas that vendor the core get their
@@ -108,22 +108,33 @@ def packaged_paths(repo):
     test_deploy.py holds this to every file an archive_file zips."""
     paths = sorted(p for p in (repo / "terraform").glob("*.tf"))
     paths += sorted((repo / "lambda").glob("*/handler.py"))
-    paths += sorted((repo / "core").glob("cascadesec_core/**/*.py"))
+    for package in vendored_packages():
+        paths += sorted((repo / "core").glob(f"{package}/**/*.py"))
     return [p.relative_to(repo).as_posix() for p in paths]
 
 
-# Zip-packaged Lambdas that import cascadesec_core. Terraform zips each from
-# build/<function>/ (portable-runtime-spec §8), and its precondition refuses
-# a directory that is not exactly package_sources' files, byte for byte.
-VENDORED_CORE = ("mapping-agent", "remediation-agent")
+# Zip-packaged Lambdas that import the core, and the packages under core/ each
+# carries. Terraform zips each from build/<function>/ (portable-runtime-spec
+# §8), and its precondition refuses a directory that is not exactly
+# package_sources' files, byte for byte.
+VENDORED_CORE = {
+    "mapping-agent": ("cascadesec_core",),
+    # Its loop runs on the ports, so it carries their AWS adapters too.
+    "remediation-agent": ("cascadesec_core", "cascadesec_aws"),
+}
+
+
+def vendored_packages():
+    return sorted({package for packages in VENDORED_CORE.values() for package in packages})
 
 
 def package_sources(repo, function):
     """{path in the zip: repository-relative source} for one function: its
-    handler, and the core beside it."""
+    handler, and beside it the packages VENDORED_CORE names."""
     sources = {"handler.py": f"lambda/{function}/handler.py"}
-    for path in sorted((repo / "core").glob("cascadesec_core/**/*.py")):
-        sources[path.relative_to(repo / "core").as_posix()] = path.relative_to(repo).as_posix()
+    for package in VENDORED_CORE[function]:
+        for path in sorted((repo / "core").glob(f"{package}/**/*.py")):
+            sources[path.relative_to(repo / "core").as_posix()] = path.relative_to(repo).as_posix()
     return sources
 
 
@@ -156,8 +167,8 @@ def check_code(repo, ref, git=subprocess.run):
     # A core file the ref has and this tree lacks: the zip would go without
     # it, and Terraform would not notice, since its list of the core's files
     # would just be shorter.
-    listed = git(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", ref, "--", "core/cascadesec_core"],
-                 capture_output=True)
+    listed = git(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", ref, "--",
+                  *(f"core/{package}" for package in vendored_packages())], capture_output=True)
     if listed.returncode == 0:
         differs += [f"{path} (in {ref}, missing here)" for path in listed.stdout.decode().splitlines()
                     if path.endswith(".py") and not (repo / path).is_file()]

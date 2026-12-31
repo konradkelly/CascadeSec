@@ -15,6 +15,11 @@ import pytest
 from botocore.exceptions import ClientError
 
 import handler
+from cascadesec_core import cdk
+from cascadesec_core.drafting import OUTPUT_SCHEMA
+from cascadesec_core.fixes import Runtime
+from cascadesec_core.memory import MemoryBlobStore
+from conftest import condition, removed, values as written_values
 
 PR = "gh-1-4"
 SOURCE = "infra/lib/storage.ts"
@@ -40,26 +45,24 @@ def finding(fid, rule, path, line, severity="HIGH", source="trivy", file=SOURCE,
 class FakeTable:
     def __init__(self, items):
         self.items = {i["sk"]: i for i in items}
-        self.updates = []
 
     def query(self, **kw):
         return {"Items": [dict(i) for i in self.items.values()]}
 
-    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, **kw):
-        self.updates.append((Key["sk"], ExpressionAttributeValues))
-        item = self.items[Key["sk"]]
-        values = ExpressionAttributeValues
-        if ":status" in values:
-            item["status"] = values[":status"]
-        elif ":mapped" in values:  # a stale fix reopened
-            item["status"] = "mapped"
-        if ":pf" in values:
-            item["proposed_fix"] = values[":pf"]
-        if ":by" in values:
-            item["superseded_by"] = values[":by"]
-        if ":reason" in values:
-            item["not_drafted_reason"] = values[":reason"]
-
+    def update_item(self, **kw):
+        item, values = self.items[kw["Key"]["sk"]], written_values(kw)
+        attribute, expected = condition(kw) or (None, None)
+        if attribute and item.get(attribute) != expected:
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "UpdateItem")
+        for path, value in values.items():
+            *parents, leaf = path.split(".")
+            target = item
+            for name in parents:
+                target = target[name]
+            target[leaf] = value
+        for name in removed(kw):
+            item.pop(name, None)
+        return {"Attributes": dict(item)}
 
     def put_item(self, Item):
         self.events = getattr(self, "events", []) + [Item]
@@ -77,9 +80,6 @@ class FakeS3:
 
     def put_object(self, Bucket, Key, Body, **kw):
         self.objects[Key] = Body
-
-    def copy_object(self, Bucket, Key, CopySource):
-        self.objects[Key] = self.objects[CopySource["Key"]]
 
 
 def source_map(paths):
@@ -348,8 +348,8 @@ def test_the_budget_counts_model_calls(monkeypatch):
 
 
 def test_only_a_cdk_source_takes_this_path():
-    assert handler._is_cdk_source("infra/lib/storage.ts")
-    assert not handler._is_cdk_source("main.tf") and not handler._is_cdk_source(None)
+    assert cdk.is_cdk_source("infra/lib/storage.ts")
+    assert not cdk.is_cdk_source("main.tf") and not cdk.is_cdk_source(None)
 
 
 def test_a_fix_drafted_on_an_older_file_is_reopened_and_redrafted():
@@ -368,8 +368,8 @@ def test_a_fix_drafted_on_an_older_file_is_reopened_and_redrafted():
 # --- the empty rationale (27 of 154 fixes, Sept-Oct 2026) ---------------------------
 
 def test_the_rationale_is_asked_for_before_the_file():
-    assert list(handler.REMEDIATION_OUTPUT_SCHEMA["properties"])[:2] == ["rationale", "corrected_file_content"]
-    assert handler.REMEDIATION_OUTPUT_SCHEMA["required"][0] == "rationale"
+    assert list(OUTPUT_SCHEMA["properties"])[:2] == ["rationale", "corrected_file_content"]
+    assert OUTPUT_SCHEMA["required"][0] == "rationale"
 
 
 @pytest.mark.parametrize("rationale,empty", [("", 1), ("   \n", 1), (None, 1), ("Encrypts the bucket.", 0)])
@@ -391,17 +391,23 @@ def test_a_fix_without_a_rationale_says_so_on_the_record():
     assert fix["rationale"] == "" and fix["rationale_missing"] is True
 
 
-def test_the_three_cdk_calls_are_told_apart(capsys):
+def test_the_three_cdk_calls_are_told_apart():
+    calls = []
+
+    def draft(prompt, finding_id, call):
+        calls.append(call)
+        return {"corrected_file_content": "x", "rationale": "r", "questions": ["Is it public?"] if len(calls) == 1 else []}
+
+    blobs = MemoryBlobStore()
+    blobs.put(SOURCE, b"c")
+    rt = Runtime(records=None, blobs=blobs, draft=draft, scan=None, ask=lambda pr_id, questions: [
+        {"question": q, "answer": "no", "explanation": "", "citations": []} for q in questions])
+    state = {"drafts": 0, "chain": {"content_key": SOURCE, "templates_prefix": "t/", "applies_after": [],
+                                    "base_sha256": "h"}}
+    run = {"app_dir": "infra", "project_key": PROJECT, "run_id": RUN}
     group = [finding(B1, "AWS-0086", DATA, 2)]
-    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: SimpleNamespace(content=[
-        SimpleNamespace(type="text", text=json.dumps({"corrected_file_content": "x", "rationale": "r",
-                                                      "assumptions": [], "questions": []}))])))
-    with patch.object(handler, "_get_anthropic_client", lambda: client), \
-            patch.object(handler, "CONTEXT_AGENT_FUNCTION_NAME", None):
-        handler._call_cdk_remediation(group, SOURCE, "c", "{}")
-        handler._call_cdk_remediation(group, SOURCE, "c", "{}", answers=[])
-        handler._call_cdk_remediation(group, SOURCE, "c", "{}", introduced=["trivy AWS-0065 on k"])
-    calls = [json.loads(line)["call"] for line in capsys.readouterr().out.splitlines() if "RationaleEmpty" in line]
+    cdk._draft(rt, PR, SOURCE, run, state, DATA, group, attempt=1)
+    cdk._draft(rt, PR, SOURCE, run, state, DATA, group, attempt=2, introduced=["trivy AWS-0065 on k"])
     assert calls == ["cdk-draft", "cdk-answers", "cdk-redraft"]
 
 

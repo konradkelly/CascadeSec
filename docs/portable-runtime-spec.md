@@ -344,7 +344,9 @@ This is also when mapping-agent's `_unmapped_reason` gets its shared home
     list of the core's files would just be shorter.
 
 remediation-agent's zip is built the same way since 2026-12-30, when it
-first imported the core. The other five stay single files until each one does
+first imported the core, and carries `cascadesec_aws` too since its loop
+runs on the ports. `VENDORED_CORE` in `scripts/deploy.py` says which
+packages each zip takes. The other five stay single files until each one does
 (phase 3): moving them now would change their code hashes for nothing.
 
 ## 9. What changes elsewhere
@@ -459,9 +461,28 @@ Each phase leaves the AWS runtime working and deployed.
      comparing the two syntax trees, and the handler's 199 tests passed
      before any of them was edited. The copies github-gateway, review-api,
      github-committer and iac-scanner keep are now held to the core's.
-   - **Next:** the drafting loop, with its records, files, scanner, model
-     and context-agent behind ports. Two prompts and the CDK path go with
-     it.
+
+   **The drafting loop followed**, the second part, also built 2026-12-30:
+   - **What moved:** the loop over a file's findings (`remediation.py`), the
+     same for a CDK app (`cdk.py`), the prompts and the answer's schema
+     (`drafting.py`), and every read and write (`fixes.py`). The handler
+     keeps the AWS side: its stores, the scanner and context-agent invokes,
+     the Anthropic client, the metrics and the clock.
+   - **What a runtime gives it:** `fixes.Runtime`, which holds the two
+     stores, `draft`, `scan`, `ask` and the time left. `ask` may be absent:
+     a question then stays unanswered and holds the fix. These are plain
+     functions, not §3's ports yet.
+   - **Checked:** the deployed handler and the new one ran side by side in
+     moto over real findings, with a scripted model and scanner that
+     misbehave at random, and agreed on every result, record, file, prompt,
+     metric and log line. `core/tests/test_remediation.py` runs the loop on
+     the memory stores with no AWS.
+   - **Two differences, both meant.** Line numbers in a prompt read
+     `[18, 18]`, where DynamoDB's own type had them as
+     `[Decimal('18'), Decimal('18')]`. And only a missing file counts as
+     missing on the CDK path, where any S3 error did, so the role may now
+     list the bucket.
+   - **Next:** review's rules.
 4. **Local stores.** SQLite and directory adapters pass the same suite. The
    directory one was built with phase 2, 2026-12-28.
 5. **`cascadesec run`.** In-process Runner, scan and map by lookup, with the

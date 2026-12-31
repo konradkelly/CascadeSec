@@ -17,7 +17,35 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import handler
-from cascadesec_core import resources
+from cascadesec_core.chain import (
+    content_sha256,
+    diff_sha256,
+    flagged_lines,
+    group_by_file,
+    keep_json_layout,
+    remediation_order,
+    stale_reason,
+    unified_diff,
+)
+from cascadesec_core.drafting import OUTPUT_SCHEMA, fix_prompt
+from cascadesec_core.fixes import chain_root, open_findings, reopen_stale_fixes
+from cascadesec_core.gates import (
+    count_pairs,
+    count_resource_triples,
+    evaluate_self_check,
+    find_added_suppressions,
+    find_dropped_resources,
+)
+from cascadesec_core.mapping import awaits_fix
+from cascadesec_core.resources import (
+    arm_resources,
+    bicep_resources,
+    cfn_resources,
+    hcl_resources,
+    k8s_resources,
+    required_inputs,
+)
+from conftest import condition as _condition, removed as _removed, values as _values
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -46,7 +74,7 @@ def test_self_check_clean_fix_single_rule_clears():
     finding = next(f for f in before["findings"] if f["rule_id"] == "AWS-0132")
     baseline_pairs = _pairs(before)
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, after["findings"], baseline_pairs)
+    passed, new_findings, cleared = evaluate_self_check(finding, after["findings"], baseline_pairs)
 
     assert passed is True
     assert new_findings == []
@@ -60,7 +88,7 @@ def test_self_check_clean_fix_clears_multiple_sources_at_once(rule_id):
     finding = next(f for f in before["findings"] if f["rule_id"] == rule_id)
     baseline_pairs = _pairs(before)
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, after["findings"], baseline_pairs)
+    passed, new_findings, cleared = evaluate_self_check(finding, after["findings"], baseline_pairs)
 
     assert passed is True
     assert new_findings == []
@@ -73,7 +101,7 @@ def test_self_check_fails_when_original_finding_not_cleared():
     baseline_pairs = _pairs(before)
 
     # Rescan identical to the baseline -- as if the "fix" changed nothing.
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, before["findings"], baseline_pairs)
+    passed, new_findings, cleared = evaluate_self_check(finding, before["findings"], baseline_pairs)
 
     assert passed is False
     assert new_findings == []
@@ -91,7 +119,7 @@ def test_self_check_fails_when_fix_introduces_a_new_finding():
         {"source": "trivy", "rule_id": "AWS-9999"}
     ]
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan_findings, baseline_pairs)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan_findings, baseline_pairs)
 
     assert passed is False
     assert new_findings == ["trivy:AWS-9999"]
@@ -112,7 +140,7 @@ def test_self_check_clears_when_one_of_several_instances_is_fixed():
     baseline = collections.Counter({target: 3})
     rescan = [{"source": target[0], "rule_id": target[1]}] * 2  # one instance gone
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, baseline)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan, baseline)
 
     assert cleared is True
     assert new_findings == []
@@ -127,7 +155,7 @@ def test_self_check_does_not_clear_when_instance_count_is_unchanged():
     baseline = collections.Counter({target: 3})
     rescan = [{"source": target[0], "rule_id": target[1]}] * 3  # nothing changed
 
-    passed, _, cleared = handler._evaluate_self_check(finding, rescan, baseline)
+    passed, _, cleared = evaluate_self_check(finding, rescan, baseline)
 
     assert cleared is False
     assert passed is False
@@ -145,7 +173,7 @@ def test_a_rule_firing_several_times_at_one_location_is_one_finding():
     baseline = collections.Counter({("checkov", "CKV_AWS_39"): 1, ("trivy", "AWS-0038"): 1})
     rescan = [logging] * 5  # fix cleared the target; logging still fires, once per log type
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, baseline)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan, baseline)
 
     assert cleared is True
     assert new_findings == []
@@ -162,7 +190,7 @@ def test_the_same_rule_at_a_second_location_is_still_a_new_finding():
         {"source": "trivy", "rule_id": "AWS-0038", "finding_id": "cluster-b"},
     ]
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, baseline)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan, baseline)
 
     assert new_findings == ["trivy:AWS-0038"]
     assert passed is False
@@ -179,7 +207,7 @@ def test_extra_instance_of_an_existing_rule_counts_as_a_new_finding():
     baseline = collections.Counter({target: 1, other: 1})
     rescan = [{"source": other[0], "rule_id": other[1]}] * 2  # target gone, other doubled
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, baseline)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan, baseline)
 
     assert cleared is True
     assert new_findings == ["trivy:AWS-0089"]
@@ -199,13 +227,13 @@ def _logging_case(kics_after, checkov_after="AWS::S3::Bucket.DataBucket"):
              "resource": "AWS::S3::Bucket.DataBucket"}]
     rescan = [{"source": "kics", "rule_id": "4552b71f", "finding_id": "k2", "resource": kics_after},
               {"source": "checkov", "rule_id": "CKV_AWS_18", "finding_id": "c2", "resource": checkov_after}]
-    return finding, rescan, handler._count_pairs(base), handler._count_resource_triples(base)
+    return finding, rescan, count_pairs(base), count_resource_triples(base)
 
 
 def test_a_rule_that_moves_to_a_resource_the_fix_added_is_a_new_finding():
     finding, rescan, pairs, triples = _logging_case("app-data-logs", "AWS::S3::Bucket.DataLogs")
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, rescan, pairs, triples)
+    passed, new_findings, cleared = evaluate_self_check(finding, rescan, pairs, triples)
 
     assert cleared is True
     assert new_findings == ["checkov:CKV_AWS_18 on AWS::S3::Bucket.DataLogs", "kics:4552b71f on app-data-logs"]
@@ -215,7 +243,7 @@ def test_a_rule_that_moves_to_a_resource_the_fix_added_is_a_new_finding():
 def test_a_rule_still_on_the_resource_it_was_on_is_not_new():
     finding, rescan, pairs, triples = _logging_case("app-data")
 
-    assert handler._evaluate_self_check(finding, rescan, pairs, triples) == (True, [], True)
+    assert evaluate_self_check(finding, rescan, pairs, triples) == (True, [], True)
 
 
 def test_a_rule_once_given_by_position_is_not_judged_by_resource():
@@ -227,8 +255,8 @@ def test_a_rule_once_given_by_position_is_not_judged_by_resource():
     rescan = [{"source": "trivy", "rule_id": "AWS-0089", "finding_id": "p2", "file": "t.yaml",
                "resource": "DataBucket"}]
 
-    passed, new_findings, _ = handler._evaluate_self_check(
-        finding, rescan, handler._count_pairs(base), handler._count_resource_triples(base))
+    passed, new_findings, _ = evaluate_self_check(
+        finding, rescan, count_pairs(base), count_resource_triples(base))
 
     assert (passed, new_findings) == (True, [])
 
@@ -241,7 +269,7 @@ def test_a_one_line_json_draft_is_laid_out_like_the_original():
     original = '{\n    "Resources": {\n        "B": {"Type": "AWS::S3::Bucket"}\n    }\n}\n'
     draft = '{"Resources":{"B":{"Type":"AWS::S3::Bucket","Properties":{"Name":"caf\u00e9"}}}}'
 
-    laid_out = handler._keep_json_layout(original, draft, "stack/template.json")
+    laid_out = keep_json_layout(original, draft, "stack/template.json")
 
     assert laid_out.startswith('{\n    "Resources": {\n        "B": {')
     assert laid_out.endswith("}\n") and '"caf\u00e9"' in laid_out
@@ -255,7 +283,7 @@ def test_a_one_line_json_draft_is_laid_out_like_the_original():
     ('a:\n  b: 1\n  c: 2\n', 'a: {b: 1, c: 3}', "t.yaml"),                 # not JSON
 ])
 def test_a_draft_is_otherwise_left_as_the_model_wrote_it(original, draft, path):
-    assert handler._keep_json_layout(original, draft, path) == draft
+    assert keep_json_layout(original, draft, path) == draft
 
 
 # ---------- required inputs ----------
@@ -286,7 +314,7 @@ def test_a_draft_is_otherwise_left_as_the_model_wrote_it(original, draft, path):
     ("broken.json", "{", "{", []),
 ])
 def test_the_inputs_a_fix_adds_with_no_default_are_found(path, before, after, added):
-    assert sorted(handler._required_inputs(after, path) - handler._required_inputs(before, path)) == added
+    assert sorted(required_inputs(after, path) - required_inputs(before, path)) == added
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -314,7 +342,7 @@ def test_a_fix_that_adds_a_required_input_passes_and_names_it(
     result = handler.handler({"pr_id": "p"}, None)
 
     assert result["fix_proposed_count"] == 1
-    written = mock_table.update_item.call_args_list[-1].kwargs["ExpressionAttributeValues"][":pf"]
+    written = _values(mock_table.update_item.call_args_list[-1].kwargs)["proposed_fix"]
     assert written["required_inputs"] == ["ssh_cidrs"]
     assert "Nor that someone will give a correct value to a parameter" in _prompt_of(mock_get_client, 0)
 
@@ -328,7 +356,7 @@ def _open_ssh(resource, finding_id, source="checkov", rule_id="CKV_AWS_24"):
 
 def _baselines(findings):
     """Both baselines, as _chain_root derives them for a pristine root."""
-    return handler._count_pairs(findings), handler._count_resource_triples(findings)
+    return count_pairs(findings), count_resource_triples(findings)
 
 
 def test_a_fix_to_the_wrong_resource_does_not_clear():
@@ -339,7 +367,7 @@ def test_a_fix_to_the_wrong_resource_does_not_clear():
     legacy = _open_ssh("aws_security_group.legacy", "f2")
     pairs, triples = _baselines([bastion, legacy])
 
-    passed, new_findings, cleared = handler._evaluate_self_check(bastion, [bastion], pairs, triples)
+    passed, new_findings, cleared = evaluate_self_check(bastion, [bastion], pairs, triples)
 
     assert cleared is False
     assert new_findings == []
@@ -351,7 +379,7 @@ def test_a_fix_to_the_flagged_resource_clears_while_the_rule_fires_on_another():
     legacy = _open_ssh("aws_security_group.legacy", "f2")
     pairs, triples = _baselines([bastion, legacy])
 
-    passed, new_findings, cleared = handler._evaluate_self_check(bastion, [legacy], pairs, triples)
+    passed, new_findings, cleared = evaluate_self_check(bastion, [legacy], pairs, triples)
 
     assert cleared is True
     assert new_findings == []
@@ -365,7 +393,7 @@ def test_renaming_the_flagged_resource_without_fixing_it_does_not_clear():
     renamed = _open_ssh("aws_security_group.bastion_admin", "r1")
     pairs, triples = _baselines([bastion])
 
-    passed, _, cleared = handler._evaluate_self_check(bastion, [renamed], pairs, triples)
+    passed, _, cleared = evaluate_self_check(bastion, [renamed], pairs, triples)
 
     assert cleared is False
     assert passed is False
@@ -379,7 +407,7 @@ def test_fixing_one_of_two_instances_on_the_flagged_resource_clears():
     second = _open_ssh("aws_security_group.bastion", "f2", source="trivy", rule_id="AWS-0107")
     pairs, triples = _baselines([first, second])
 
-    passed, new_findings, cleared = handler._evaluate_self_check(first, [second], pairs, triples)
+    passed, new_findings, cleared = evaluate_self_check(first, [second], pairs, triples)
 
     assert cleared is True
     assert new_findings == []
@@ -393,7 +421,7 @@ def test_a_finding_without_a_resource_is_judged_by_the_count_by_rule():
     bastion = _open_ssh("aws_security_group.bastion", "f1")
     pairs, triples = _baselines([secret, bastion])
 
-    passed, new_findings, cleared = handler._evaluate_self_check(secret, [bastion], pairs, triples)
+    passed, new_findings, cleared = evaluate_self_check(secret, [bastion], pairs, triples)
 
     assert cleared is True
     assert new_findings == []
@@ -406,7 +434,7 @@ def test_resource_counts_skip_unnamed_findings_and_count_an_id_once():
     named = _open_ssh("aws_security_group.bastion", "f1")
     unnamed = {"source": "checkov", "rule_id": "CKV_SECRET_6", "finding_id": "s1", "resource": ""}
 
-    assert handler._count_resource_triples([named, named, unnamed]) == collections.Counter(
+    assert count_resource_triples([named, named, unnamed]) == collections.Counter(
         {("checkov", "CKV_AWS_24", "aws_security_group.bastion"): 1}
     )
 
@@ -435,7 +463,7 @@ PUGETSCOPE_SUPPRESSION_DIFF = '''--- a/modules/security_groups/main.tf
 
 
 def test_detects_the_real_suppression_diff_from_pugetscope():
-    found = handler._find_added_suppressions(PUGETSCOPE_SUPPRESSION_DIFF)
+    found = find_added_suppressions(PUGETSCOPE_SUPPRESSION_DIFF)
 
     assert len(found) == 2
     assert all("tfsec:ignore" in line for line in found)
@@ -473,7 +501,7 @@ def test_detects_the_real_suppression_diff_from_pugetscope():
 def test_every_suppression_dialect_is_caught(marker):
     diff = f"--- a/main.tf\n+++ b/main.tf\n@@ -1 +1,2 @@\n {marker.upper()}\n+  {marker}\n"
 
-    assert handler._find_added_suppressions(diff)
+    assert find_added_suppressions(diff)
 
 
 def test_a_cfn_metadata_block_is_caught_line_by_line():
@@ -490,7 +518,7 @@ def test_a_cfn_metadata_block_is_caught_line_by_line():
 +            comment: accepted
 """
 
-    assert handler._find_added_suppressions(diff)
+    assert find_added_suppressions(diff)
 
 
 def test_an_arm_resource_id_is_not_mistaken_for_a_suppression():
@@ -503,7 +531,7 @@ def test_an_arm_resource_id_is_not_mistaken_for_a_suppression():
         '+        "id": "CKV_AZURE_3",\n'
     )
 
-    assert handler._find_added_suppressions(diff) == []
+    assert find_added_suppressions(diff) == []
 
 
 def test_preexisting_suppressions_are_not_the_agents_doing():
@@ -516,7 +544,7 @@ def test_preexisting_suppressions_are_not_the_agents_doing():
         '+  cidr_blocks = ["10.0.0.0/8"]\n'
     )
 
-    assert handler._find_added_suppressions(diff) == []
+    assert find_added_suppressions(diff) == []
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -559,11 +587,11 @@ def test_a_suppressing_fix_is_rejected_before_it_is_ever_scanned(
     mock_lambda_client.invoke.assert_not_called()
     mock_s3.put_object.assert_not_called()
 
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":status"] == "needs-human-only"
-    assert written[":pf"]["self_check_passed"] is False
-    assert written[":pf"]["cleared"] is False
-    assert written[":pf"]["suppression_attempt"]
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["status"] == "needs-human-only"
+    assert written["proposed_fix"]["self_check_passed"] is False
+    assert written["proposed_fix"]["cleared"] is False
+    assert written["proposed_fix"]["suppression_attempt"]
 
 
 # ---------- deletion gate ----------
@@ -598,7 +626,7 @@ def test_deleting_a_resource_is_reported():
 }
 ''', "# Plaintext HTTP is not exposed.\n")
 
-    assert handler._find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == [
+    assert find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == [
         "aws_security_group_rule.http_from_internet"
     ]
 
@@ -612,19 +640,19 @@ def test_renaming_a_resource_is_not_treated_as_a_deletion():
     ).replace('from_port   = 30000\n  cidr_blocks = ["0.0.0.0/0"]',
               'from_port   = 30000\n  cidr_blocks = var.admin_cidrs')
 
-    assert handler._find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
+    assert find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
 
 
 def test_tightening_a_resource_in_place_is_not_a_deletion():
     corrected = SG_ORIGINAL.replace('cidr_blocks = ["0.0.0.0/0"]', 'cidr_blocks = ["10.0.0.0/8"]')
 
-    assert handler._find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
+    assert find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
 
 
 def test_adding_a_resource_is_not_a_deletion():
     corrected = SG_ORIGINAL + '\nresource "aws_flow_log" "vpc" {\n}\n'
 
-    assert handler._find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
+    assert find_dropped_resources(SG_ORIGINAL, corrected, "terraform") == []
 
 
 # ---------- deletion gate: Kubernetes ----------
@@ -679,7 +707,7 @@ def test_k8s_documents_are_read_by_top_level_kind_and_metadata_name():
     documents, named from the column-0 metadata block -- not from the pod
     template's nested one, not from a `name` under labels, and with none of
     the indented `kind:` lines in the RoleBinding counted as documents."""
-    assert resources.k8s_resources(K8S_ORIGINAL) == [
+    assert k8s_resources(K8S_ORIGINAL) == [
         ("Deployment", "web"), ("Service", "web"), ("RoleBinding", "web-reader"),
     ]
 
@@ -692,7 +720,7 @@ def test_k8s_deleting_a_document_is_reported():
         "  selector:\n    app: web\n", "")
     assert "\nkind: Service\n" not in corrected
 
-    assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == [
+    assert find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == [
         "Service/web"
     ]
 
@@ -703,8 +731,8 @@ def test_k8s_deleting_a_document_is_reported_even_when_the_regex_saw_nothing_of_
     vanish and the gate would return []."""
     corrected = "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n"
 
-    assert resources.hcl_resources(K8S_ORIGINAL) == []
-    assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == [
+    assert hcl_resources(K8S_ORIGINAL) == []
+    assert find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == [
         "Deployment/web", "RoleBinding/web-reader",
     ]
 
@@ -717,19 +745,19 @@ def test_k8s_tightening_in_place_is_not_a_deletion():
         "            privileged: false\n            runAsNonRoot: true",
     )
 
-    assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
+    assert find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
 
 
 def test_k8s_renaming_a_document_is_not_a_deletion():
     corrected = K8S_ORIGINAL.replace("  name: web-reader", "  name: web-read-only")
 
-    assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
+    assert find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
 
 
 def test_k8s_adding_a_document_is_not_a_deletion():
     corrected = K8S_ORIGINAL + "---\napiVersion: v1\nkind: NetworkPolicy\nmetadata:\n  name: deny-all\n"
 
-    assert handler._find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
+    assert find_dropped_resources(K8S_ORIGINAL, corrected, "kubernetes") == []
 
 
 def test_k8s_reader_holds_on_a_helm_template():
@@ -752,11 +780,11 @@ kind: Service
 metadata:
   name: {{ include "web.fullname" . }}
 """
-    assert resources.k8s_resources(template) == [
+    assert k8s_resources(template) == [
         ("Deployment", '{{ include "web.fullname" . }}'),
         ("Service", '{{ include "web.fullname" . }}'),
     ]
-    dropped = handler._find_dropped_resources(
+    dropped = find_dropped_resources(
         template, template.split("---")[0], "helm")
     assert dropped == ['Service/{{ include "web.fullname" . }}']
 
@@ -766,7 +794,7 @@ def test_k8s_document_without_a_kind_is_not_a_resource():
     manifest; deleting it is not a deleted resource."""
     with_trailer = K8S_ORIGINAL + "---\n# end of file\n"
 
-    assert handler._find_dropped_resources(with_trailer, K8S_ORIGINAL, "kubernetes") == []
+    assert find_dropped_resources(with_trailer, K8S_ORIGINAL, "kubernetes") == []
 
 
 def test_k8s_reader_holds_on_crlf_manifests():
@@ -775,7 +803,7 @@ def test_k8s_reader_holds_on_crlf_manifests():
     through the \\r or every document after the first is folded into it."""
     crlf = K8S_ORIGINAL.replace("\n", "\r\n")
 
-    assert resources.k8s_resources(crlf) == resources.k8s_resources(K8S_ORIGINAL)
+    assert k8s_resources(crlf) == k8s_resources(K8S_ORIGINAL)
 
 
 def test_unknown_target_type_is_refused_rather_than_passed():
@@ -783,7 +811,7 @@ def test_unknown_target_type_is_refused_rather_than_passed():
     remediation. Refusing here is what makes the scanner's admission list
     the only place a language can be enabled."""
     with pytest.raises(ValueError, match="dockerfile"):
-        handler._find_dropped_resources("a", "b", "dockerfile")
+        find_dropped_resources("a", "b", "dockerfile")
 
 
 # ---------- deletion gate: ARM ----------
@@ -817,7 +845,7 @@ def test_arm_resources_are_read_by_type_and_name_including_nested_children():
     """A child resource is declared under its parent's own `resources` and
     carries its own type. Deleting one is the same class of edit as deleting
     a top-level resource, so it has to be counted."""
-    assert resources.arm_resources(ARM_ORIGINAL) == [
+    assert arm_resources(ARM_ORIGINAL) == [
         ("Microsoft.Storage/storageAccounts", "[parameters('storageAccountName')]"),
         ("blobServices", "default"),
         ("Microsoft.Network/networkSecurityGroups", "nsg-open"),
@@ -837,7 +865,7 @@ def test_arm_resources_reads_the_symbolic_name_object_form_as_well_as_the_list()
         },
     })
 
-    assert sorted(resources.arm_resources(v2)) == [
+    assert sorted(arm_resources(v2)) == [
         ("Microsoft.Network/networkSecurityGroups", "nsg1"),
         ("Microsoft.Storage/storageAccounts", "stg1"),
     ]
@@ -851,7 +879,7 @@ def test_an_arm_fix_that_deletes_a_resource_is_held():
         ],
     })
 
-    dropped = handler._find_dropped_resources(ARM_ORIGINAL, corrected, "arm")
+    dropped = find_dropped_resources(ARM_ORIGINAL, corrected, "arm")
 
     assert dropped == ["Microsoft.Network/networkSecurityGroups/nsg-open"]
 
@@ -861,7 +889,7 @@ def test_an_arm_address_is_reported_with_slashes_not_dots():
     the type rather than as the separator before the name."""
     corrected = json.dumps({"resources": []})
 
-    dropped = handler._find_dropped_resources(ARM_ORIGINAL, corrected, "arm")
+    dropped = find_dropped_resources(ARM_ORIGINAL, corrected, "arm")
 
     assert "Microsoft.Storage/storageAccounts/[parameters('storageAccountName')]" in dropped
 
@@ -872,7 +900,7 @@ def test_arm_tightening_a_property_in_place_is_not_a_deletion():
     corrected = ARM_ORIGINAL.replace('"supportsHttpsTrafficOnly": false',
                                      '"supportsHttpsTrafficOnly": true')
 
-    assert handler._find_dropped_resources(ARM_ORIGINAL, corrected, "arm") == []
+    assert find_dropped_resources(ARM_ORIGINAL, corrected, "arm") == []
 
 
 def test_arm_renaming_a_resource_is_not_a_deletion():
@@ -880,7 +908,7 @@ def test_arm_renaming_a_resource_is_not_a_deletion():
     add of the same type and the count does not fall."""
     corrected = ARM_ORIGINAL.replace('"nsg-open"', '"nsg-admin-only"')
 
-    assert handler._find_dropped_resources(ARM_ORIGINAL, corrected, "arm") == []
+    assert find_dropped_resources(ARM_ORIGINAL, corrected, "arm") == []
 
 
 def test_an_arm_template_that_does_not_parse_refuses_rather_than_reporting_no_deletions():
@@ -888,7 +916,7 @@ def test_an_arm_template_that_does_not_parse_refuses_rather_than_reporting_no_de
     "nothing was deleted" is exactly what a reviewer would be told. Raising
     costs the one finding an error and never a scanner-verified badge."""
     with pytest.raises(ValueError, match="did not parse"):
-        handler._find_dropped_resources(ARM_ORIGINAL, '{"resources": [', "arm")
+        find_dropped_resources(ARM_ORIGINAL, '{"resources": [', "arm")
 
 
 # ---------- deletion gate: Bicep ----------
@@ -922,7 +950,7 @@ resource nsg 'Microsoft.Network/networkSecurityGroups@2021-05-01' = {
 }
 """, "")
 
-    dropped = handler._find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep")
+    dropped = find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep")
 
     assert dropped == ["Microsoft.Network/networkSecurityGroups/nsg"]
 
@@ -936,7 +964,7 @@ module networking 'modules/net.bicep' = {
 }
 """, "")
 
-    assert handler._find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep") == \
+    assert find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep") == \
         ["module/networking"]
 
 
@@ -956,7 +984,7 @@ resource existingKv 'Microsoft.KeyVault/vaults@2021-06-01' existing = {
 }
 """
 
-    assert resources.bicep_resources(content) == [
+    assert bicep_resources(content) == [
         ("Microsoft.Storage/storageAccounts", "conditional"),
         ("Microsoft.Storage/storageAccounts", "looped"),
         ("Microsoft.KeyVault/vaults", "existingKv"),
@@ -967,7 +995,7 @@ def test_bicep_tightening_a_property_in_place_is_not_a_deletion():
     corrected = BICEP_ORIGINAL.replace("supportsHttpsTrafficOnly: false",
                                        "supportsHttpsTrafficOnly: true")
 
-    assert handler._find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep") == []
+    assert find_dropped_resources(BICEP_ORIGINAL, corrected, "bicep") == []
 
 
 def test_bicep_reader_holds_on_crlf_files():
@@ -975,7 +1003,7 @@ def test_bicep_reader_holds_on_crlf_files():
     repository holds it, and a repository committed from Windows holds \\r\\n."""
     crlf = BICEP_ORIGINAL.replace("\n", "\r\n")
 
-    assert resources.bicep_resources(crlf) == resources.bicep_resources(BICEP_ORIGINAL)
+    assert bicep_resources(crlf) == bicep_resources(BICEP_ORIGINAL)
 
 
 # ---------- deletion gate: CloudFormation ----------
@@ -1025,7 +1053,7 @@ Outputs:
 
 
 def test_cfn_yaml_resources_are_read_by_type_and_logical_id():
-    assert resources.cfn_resources(CFN_YAML_ORIGINAL) == [
+    assert cfn_resources(CFN_YAML_ORIGINAL) == [
         ("AWS::S3::Bucket", "LogsBucket"),
         ("AWS::EC2::SecurityGroup", "OpenGroup"),
         ("AWS::ElasticLoadBalancingV2::Listener", "Listener"),
@@ -1037,7 +1065,7 @@ def test_cfn_a_nested_type_property_is_not_a_resource():
     fourth resource. A reader matching `Type:` at any depth would count it,
     and the inflated before-count would then make an unrelated fix look like
     a deletion."""
-    types = [t for t, _ in resources.cfn_resources(CFN_YAML_ORIGINAL)]
+    types = [t for t, _ in cfn_resources(CFN_YAML_ORIGINAL)]
 
     assert "forward" not in types
     assert len(types) == 3
@@ -1047,7 +1075,7 @@ def test_cfn_sections_other_than_resources_are_not_resources():
     """`Parameters:` holds a `Type: AWS::EC2::VPC::Id` at the same shape a
     resource has, and `Outputs:` follows the block. Only the top-level
     `Resources:` mapping counts."""
-    ids = [n for _, n in resources.cfn_resources(CFN_YAML_ORIGINAL)]
+    ids = [n for _, n in cfn_resources(CFN_YAML_ORIGINAL)]
 
     assert "VpcId" not in ids
     assert "BucketArn" not in ids
@@ -1067,7 +1095,7 @@ def test_cfn_yaml_deleting_a_resource_is_reported():
 
 """, "")
 
-    assert handler._find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
+    assert find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
                                            "cloudformation") == [
         "AWS::EC2::SecurityGroup/OpenGroup"]
 
@@ -1078,7 +1106,7 @@ def test_cfn_yaml_tightening_a_property_in_place_is_not_a_deletion():
     corrected = CFN_YAML_ORIGINAL.replace("CidrIp: 0.0.0.0/0",
                                           "CidrIp: 10.0.0.0/8")
 
-    assert handler._find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
+    assert find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
                                            "cloudformation") == []
 
 
@@ -1087,7 +1115,7 @@ def test_cfn_renaming_a_resource_is_not_a_deletion():
     rename is a delete plus an add and nets to nothing."""
     corrected = CFN_YAML_ORIGINAL.replace("OpenGroup:", "AdminGroup:")
 
-    assert handler._find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
+    assert find_dropped_resources(CFN_YAML_ORIGINAL, corrected,
                                            "cloudformation") == []
 
 
@@ -1096,7 +1124,7 @@ def test_cfn_reader_holds_on_crlf_templates():
     repository holds it."""
     crlf = CFN_YAML_ORIGINAL.replace("\n", "\r\n")
 
-    assert resources.cfn_resources(crlf) == resources.cfn_resources(CFN_YAML_ORIGINAL)
+    assert cfn_resources(crlf) == cfn_resources(CFN_YAML_ORIGINAL)
 
 
 def test_cfn_a_resource_with_no_readable_type_still_counts():
@@ -1105,7 +1133,7 @@ def test_cfn_a_resource_with_no_readable_type_still_counts():
     resource is free."""
     template = "Resources:\n  Mystery:\n    Properties:\n      Foo: bar\n"
 
-    assert resources.cfn_resources(template) == [("", "Mystery")]
+    assert cfn_resources(template) == [("", "Mystery")]
 
 
 def test_cfn_flow_style_resources_raises_rather_than_reading_none():
@@ -1114,14 +1142,14 @@ def test_cfn_flow_style_resources_raises_rather_than_reading_none():
     nothing". Rare, valid, and exactly the shape that would make the gate
     pass on a template it never read."""
     with pytest.raises(ValueError, match="flow style"):
-        resources.cfn_resources("Resources: {Bucket: {Type: AWS::S3::Bucket}}\n")
+        cfn_resources("Resources: {Bucket: {Type: AWS::S3::Bucket}}\n")
 
 
 def test_cfn_a_template_with_no_resources_section_is_not_an_error():
     """Distinct from the flow-style case: there is nothing to see, rather
     than something this reader cannot see. Both versions return nothing, so
     no deletion can hide here."""
-    assert resources.cfn_resources("Outputs:\n  A:\n    Value: 1\n") == []
+    assert cfn_resources("Outputs:\n  A:\n    Value: 1\n") == []
 
 
 CFN_JSON_ORIGINAL = json.dumps({
@@ -1139,7 +1167,7 @@ CFN_JSON_ORIGINAL = json.dumps({
 def test_cfn_json_syntax_is_read_by_the_same_reader():
     """A template is YAML or JSON and both are target_type `cloudformation`,
     so the reader sniffs the content rather than being told."""
-    assert resources.cfn_resources(CFN_JSON_ORIGINAL) == [
+    assert cfn_resources(CFN_JSON_ORIGINAL) == [
         ("AWS::S3::Bucket", "LogsBucket"),
         ("AWS::EC2::SecurityGroup", "OpenGroup"),
     ]
@@ -1149,7 +1177,7 @@ def test_cfn_json_deleting_a_resource_is_reported():
     doc = json.loads(CFN_JSON_ORIGINAL)
     del doc["Resources"]["OpenGroup"]
 
-    assert handler._find_dropped_resources(
+    assert find_dropped_resources(
         CFN_JSON_ORIGINAL, json.dumps(doc, indent=2), "cloudformation") == [
         "AWS::EC2::SecurityGroup/OpenGroup"]
 
@@ -1159,7 +1187,7 @@ def test_cfn_json_that_does_not_parse_raises_rather_than_passing():
     nothing", and handing that verdict to a file nobody could read is the
     gate failing open."""
     with pytest.raises(ValueError, match="did not parse"):
-        resources.cfn_resources('{"Resources": {')
+        cfn_resources('{"Resources": {')
 
 
 def test_cfn_sam_transform_is_read_without_expanding_it():
@@ -1174,7 +1202,7 @@ Resources:
       Runtime: python3.13
 """
 
-    assert resources.cfn_resources(template) == [
+    assert cfn_resources(template) == [
         ("AWS::Serverless::Function", "Api")]
 
 
@@ -1230,12 +1258,12 @@ def test_declared_assumptions_force_human_review_despite_a_clean_rescan(
     assert result["fix_proposed_count"] == 0
     assert result["needs_human_only_count"] == 1
 
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":status"] == "needs-human-only"
-    assert written[":pf"]["self_check_passed"] is False
-    assert written[":pf"]["assumptions"]
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["status"] == "needs-human-only"
+    assert written["proposed_fix"]["self_check_passed"] is False
+    assert written["proposed_fix"]["assumptions"]
     # The rescan still ran and its verdict is preserved for the reviewer.
-    assert written[":pf"]["cleared"] is True
+    assert written["proposed_fix"]["cleared"] is True
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -1256,12 +1284,12 @@ def test_no_assumptions_and_no_deletions_still_passes(
     )
 
     assert result["fix_proposed_count"] == 1
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":status"] == "fix-proposed"
-    assert written[":pf"]["self_check_passed"] is True
-    assert written[":pf"]["dropped_resources"] == []
-    assert written[":pf"]["assumptions"] == []
-    assert written[":pf"]["required_elsewhere"] == []
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["status"] == "fix-proposed"
+    assert written["proposed_fix"]["self_check_passed"] is True
+    assert written["proposed_fix"]["dropped_resources"] == []
+    assert written["proposed_fix"]["assumptions"] == []
+    assert written["proposed_fix"]["required_elsewhere"] == []
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -1285,16 +1313,16 @@ def test_work_required_elsewhere_forces_human_review_despite_a_clean_rescan(
     )
 
     assert result["fix_proposed_count"] == 0
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":status"] == "needs-human-only"
-    assert written[":pf"]["self_check_passed"] is False
-    assert written[":pf"]["required_elsewhere"] == ["Grant the readers' roles kms:Decrypt on the new key."]
-    assert written[":pf"]["assumptions"] == []
-    assert written[":pf"]["cleared"] is True
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["status"] == "needs-human-only"
+    assert written["proposed_fix"]["self_check_passed"] is False
+    assert written["proposed_fix"]["required_elsewhere"] == ["Grant the readers' roles kms:Decrypt on the new key."]
+    assert written["proposed_fix"]["assumptions"] == []
+    assert written["proposed_fix"]["cleared"] is True
 
 
 def test_the_prompt_asks_for_work_required_elsewhere():
-    prompt_schema = handler.REMEDIATION_OUTPUT_SCHEMA
+    prompt_schema = OUTPUT_SCHEMA
     assert "required_elsewhere" in prompt_schema["required"]
 
 
@@ -1302,13 +1330,7 @@ def test_the_prompt_keeps_loud_deploy_failures_out_of_required_elsewhere():
     """Given "a value every deployment must now supply" as an example, the
     model listed every new no-default parameter, and held correct fixes
     whose only gap stops the deploy before it changes anything."""
-    with patch.object(handler, "_get_anthropic_client") as mock_get_client:
-        mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
-            {"corrected_file_content": "x", "rationale": "r", "assumptions": []}
-        )
-        handler._call_remediation_agent(_mapped("CKV_AZURE_9", 42, "f1"), "x")
-
-    prompt = " ".join(_prompt_of(mock_get_client, 0).split())
+    prompt = " ".join(fix_prompt(_mapped("CKV_AZURE_9", 42, "f1"), "x").split())
     assert "a value every deployment must now supply" not in prompt
     assert "such as a required parameter or variable with no default" in prompt
 
@@ -1332,7 +1354,7 @@ def test_an_empty_rescan_reads_as_a_cleared_finding():
     before = _load_fixture("s3-bucket-encryption", "before")
     finding = next(f for f in before["findings"] if f["rule_id"] == "AWS-0132")
 
-    passed, new_findings, cleared = handler._evaluate_self_check(finding, [], _pairs(before))
+    passed, new_findings, cleared = evaluate_self_check(finding, [], _pairs(before))
 
     assert passed is True
     assert cleared is True
@@ -1363,16 +1385,16 @@ def test_an_unparseable_fix_is_never_scored_as_a_pass(
     assert result["fix_proposed_count"] == 0
     assert result["needs_human_only_count"] == 1
 
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":status"] == "needs-human-only"
-    assert written[":pf"]["self_check_passed"] is False
-    assert written[":pf"]["scan_errors"] == ["main.tf"]
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["status"] == "needs-human-only"
+    assert written["proposed_fix"]["self_check_passed"] is False
+    assert written["proposed_fix"]["scan_errors"] == ["main.tf"]
     # Not "the fix missed the finding" -- nothing was checked at all, and the
     # reviewer needs those told apart.
-    assert written[":pf"]["cleared"] is False
+    assert written["proposed_fix"]["cleared"] is False
     # The diff is still written: a reviewer fixing the brace by hand wants to
     # see what the agent was attempting.
-    assert written[":pf"]["diff"]
+    assert written["proposed_fix"]["diff"]
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -1465,8 +1487,8 @@ def test_a_response_without_scan_errors_is_not_treated_as_a_failure(
     )
 
     assert result["fix_proposed_count"] == 1
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":pf"]["scan_errors"] == []
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["proposed_fix"]["scan_errors"] == []
 
 
 # ---------- _compute_diff ----------
@@ -1475,7 +1497,7 @@ def test_compute_diff_matches_fixture_after_content():
     before_content = _read_fixture_tf("s3-bucket-encryption", "before")
     after_content = _read_fixture_tf("s3-bucket-encryption", "after")
 
-    diff_text = handler._compute_diff(before_content, after_content, "main.tf")
+    diff_text = unified_diff(before_content, after_content, "main.tf")
 
     assert "a/main.tf" in diff_text
     assert "b/main.tf" in diff_text
@@ -1493,7 +1515,7 @@ def test_compute_diff_applies_when_a_side_has_no_final_newline(tmp_path, before,
     (fix eval, 2026-11-25)."""
     import subprocess
     (tmp_path / "main.tf.json").write_bytes(before.encode())
-    diff_text = handler._compute_diff(before, after, "main.tf.json")
+    diff_text = unified_diff(before, after, "main.tf.json")
     p = subprocess.run(["git", "apply", "-"], cwd=tmp_path, input=diff_text.encode(),
                        capture_output=True)
     assert p.returncode == 0, p.stderr
@@ -1554,8 +1576,8 @@ def test_handler_marks_fix_proposed_on_clean_self_check(mock_dynamodb, mock_s3, 
 
     mock_table.update_item.assert_called_once()
     update_kwargs = mock_table.update_item.call_args.kwargs
-    assert update_kwargs["ExpressionAttributeValues"][":status"] == "fix-proposed"
-    proposed_fix = update_kwargs["ExpressionAttributeValues"][":pf"]
+    assert _values(update_kwargs)["status"] == "fix-proposed"
+    proposed_fix = _values(update_kwargs)["proposed_fix"]
     assert proposed_fix["self_check_passed"] is True
     assert proposed_fix["self_check_new_findings"] == []
     assert proposed_fix["cleared"] is True
@@ -1607,9 +1629,9 @@ def test_handler_marks_needs_human_only_when_fix_does_not_clear_finding(
     }
 
     update_kwargs = mock_table.update_item.call_args.kwargs
-    assert update_kwargs["ExpressionAttributeValues"][":status"] == "needs-human-only"
-    assert update_kwargs["ExpressionAttributeValues"][":pf"]["self_check_passed"] is False
-    assert update_kwargs["ExpressionAttributeValues"][":pf"]["cleared"] is False
+    assert _values(update_kwargs)["status"] == "needs-human-only"
+    assert _values(update_kwargs)["proposed_fix"]["self_check_passed"] is False
+    assert _values(update_kwargs)["proposed_fix"]["cleared"] is False
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -1635,7 +1657,7 @@ def test_handler_isolates_a_failing_finding_and_keeps_going(
     ]
     # Remediation order is deterministic, so which one gets the failing call is
     # too -- derived here rather than assumed.
-    first, second = sorted(pair, key=handler._remediation_order)
+    first, second = sorted(pair, key=remediation_order)
 
     mock_table = MagicMock()
     mock_table.query.side_effect = [
@@ -1676,8 +1698,8 @@ def test_handler_isolates_a_failing_finding_and_keeps_going(
     assert mock_table.update_item.call_args.kwargs["Key"]["sk"] == second["sk"]
     # The failed finding never joined the chain, so the survivor was still
     # drafted against the pristine file.
-    written = mock_table.update_item.call_args.kwargs["ExpressionAttributeValues"]
-    assert written[":pf"]["applies_after"] == []
+    written = _values(mock_table.update_item.call_args.kwargs)
+    assert written["proposed_fix"]["applies_after"] == []
     assert first["sk"] != second["sk"]
 
 
@@ -1716,7 +1738,7 @@ def _prompt_of(mock_get_client, call_index):
 
 
 def _written(mock_table, call_index):
-    return mock_table.update_item.call_args_list[call_index].kwargs["ExpressionAttributeValues"]
+    return _values(mock_table.update_item.call_args_list[call_index].kwargs)
 
 
 def _encryption_then_logging():
@@ -1724,7 +1746,7 @@ def _encryption_then_logging():
     return sorted(
         [_mapped("AWS-0132", 1, "f1"),
          _mapped(LOGGING_RULE, 2, "f2")],
-        key=handler._remediation_order,
+        key=remediation_order,
     )
 
 
@@ -1736,7 +1758,7 @@ def test_findings_are_grouped_by_file_and_ordered_by_position():
         _mapped("b", 2, "f2"), _mapped("d", 1, "f4"),
     ]
 
-    grouped = list(handler._group_by_file(findings))
+    grouped = list(group_by_file(findings))
 
     assert [f for f, _ in grouped] == ["b.tf", "main.tf"]
     assert [g["finding_id"] for g in grouped[1][1]] == ["f4", "f2", "f3"]
@@ -1747,7 +1769,7 @@ def test_ordering_survives_a_null_line_range():
     deterministic instead of raising."""
     unpositioned = {**_mapped("x", None, "f9"), "line_range": [None, None]}
 
-    assert handler._remediation_order(unpositioned)[1] == 0
+    assert remediation_order(unpositioned)[1] == 0
 
 
 def test_the_most_severe_findings_in_a_file_are_drafted_first():
@@ -1767,7 +1789,7 @@ def test_the_most_severe_findings_in_a_file_are_drafted_first():
         at("AWS-0087", 20, "high-early", "HIGH"),
     ]
 
-    [(_, ordered)] = handler._group_by_file(findings)
+    [(_, ordered)] = group_by_file(findings)
 
     # Within one severity, position in the file as before; INFO and unrated last.
     assert [f["finding_id"] for f in ordered] == [
@@ -1819,18 +1841,18 @@ def test_each_fix_is_drafted_against_the_previous_accepted_fix(
     # And the second fix's diff is minimal against that base rather than
     # re-proposing the first fix's edit alongside its own.
     second_written = _written(mock_table, 1)
-    assert "aws_s3_bucket_logging" in second_written[":pf"]["diff"]
-    assert SSE_MARKER not in second_written[":pf"]["diff"]
+    assert "aws_s3_bucket_logging" in second_written["proposed_fix"]["diff"]
+    assert SSE_MARKER not in second_written["proposed_fix"]["diff"]
 
     # The dependency is recorded, so a reviewer is not left to infer it --
     # and it carries a hash of the prerequisite's diff *as drafted*, which is
     # what lets review-api later tell an intact prerequisite from an edited
     # one without reconstructing any file content.
-    assert _written(mock_table, 0)[":pf"]["applies_after"] == []
-    assert second_written[":pf"]["applies_after"] == [{
+    assert _written(mock_table, 0)["proposed_fix"]["applies_after"] == []
+    assert second_written["proposed_fix"]["applies_after"] == [{
         "finding_id": pair[0]["finding_id"],
         "diff_sha256": hashlib.sha256(
-            _written(mock_table, 0)[":pf"]["diff"].encode("utf-8")
+            _written(mock_table, 0)["proposed_fix"]["diff"].encode("utf-8")
         ).hexdigest(),
     }]
 
@@ -1871,7 +1893,7 @@ def test_a_rejected_fix_does_not_become_the_base_for_the_next(
     # The prompt text itself forbids suppressions by name, so the marker has to
     # be the specific directive the rejected fix added, not the bare tool name.
     assert SUPPRESSION_LINE not in _prompt_of(mock_get_client, 1)
-    assert _written(mock_table, 1)[":pf"]["applies_after"] == []
+    assert _written(mock_table, 1)["proposed_fix"]["applies_after"] == []
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -1913,10 +1935,10 @@ def test_a_fix_held_for_human_review_still_advances_the_chain(
     assert result["needs_human_only_count"] == 1
     assert result["fix_proposed_count"] == 1
     assert SSE_MARKER in _prompt_of(mock_get_client, 1)
-    assert _written(mock_table, 1)[":pf"]["applies_after"] == [{
+    assert _written(mock_table, 1)["proposed_fix"]["applies_after"] == [{
         "finding_id": pair[0]["finding_id"],
         "diff_sha256": hashlib.sha256(
-            _written(mock_table, 0)[":pf"]["diff"].encode("utf-8")
+            _written(mock_table, 0)["proposed_fix"]["diff"].encode("utf-8")
         ).hexdigest(),
     }]
 
@@ -1991,12 +2013,12 @@ def test_a_finding_an_earlier_fix_already_cleared_is_marked_superseded(
 
     superseded = mock_table.update_item.call_args_list[1].kwargs
     assert superseded["Key"]["sk"] == pair[1]["sk"]
-    values = superseded["ExpressionAttributeValues"]
-    assert values[":status"] == "superseded"
-    assert values[":by"] == pair[0]["finding_id"]
+    values = _values(superseded)
+    assert values["status"] == "superseded"
+    assert values["superseded_by"] == pair[0]["finding_id"]
     # No proposed_fix is written: none was drafted, and its absence is what
     # makes review-api refuse an approve or edit here.
-    assert ":pf" not in values
+    assert "proposed_fix" not in values
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -2081,10 +2103,10 @@ def test_findings_past_the_file_budget_are_written_not_drafted(
 
     written = mock_table.update_item.call_args_list[1].kwargs
     assert written["Key"]["sk"] == pair[1]["sk"]
-    values = written["ExpressionAttributeValues"]
-    assert values[":status"] == "not-drafted"
-    assert values[":reason"] == "file draft budget reached (1 of 1)"
-    assert ":pf" not in values
+    values = _values(written)
+    assert values["status"] == "not-drafted"
+    assert values["not_drafted_reason"] == "file draft budget reached (1 of 1)"
+    assert "proposed_fix" not in values
 
 
 @patch.object(handler, "MAX_DRAFTS_PER_FILE", 1)
@@ -2158,16 +2180,12 @@ def test_not_drafted_findings_are_queried_back_up_with_mapped_ones(mock_dynamodb
     """A not-drafted finding is still a finding with a control and no fix.
     The next run has to see it, or the budget would be a permanent drop
     rather than a deferral."""
-    mock_table = MagicMock()
-    mock_table.query.return_value = {"Items": []}
-    mock_dynamodb.Table.return_value = mock_table
+    mock_dynamodb.Table.return_value.query.return_value = {"Items": [
+        _mapped("CKV_AWS_18", 1, "m"), {**_mapped("CKV_AWS_18", 1, "n"), "status": "not-drafted"}]}
 
-    handler._query_open_findings("chain-1")
+    found = open_findings(handler._runtime(None), "chain-1")
 
-    kwargs = mock_table.query.call_args.kwargs
-    assert "IN (:mapped, :not_drafted, :raw)" in kwargs["FilterExpression"]
-    assert kwargs["ExpressionAttributeValues"][":mapped"] == "mapped"
-    assert kwargs["ExpressionAttributeValues"][":not_drafted"] == "not-drafted"
+    assert [f["finding_id"] for f in found] == ["m", "n"]
 
 
 # ---------- which findings are drafted (C11) ----------
@@ -2195,22 +2213,21 @@ def _raw(finding_id, reason, rule_id="CKV_AWS_999"):
 ], ids=["mapped", "not-drafted", "unreviewed", "no-control", "hygiene", "not-fixable",
         "unexamined", "has-a-fix", "superseded"])
 def test_what_awaits_a_fix(finding, awaits):
-    assert handler._awaits_fix(finding) is awaits
+    assert awaits_fix(finding) is awaits
 
 
 @patch.object(handler, "dynamodb")
 def test_the_query_returns_raw_findings_only_where_the_rule_allows(mock_dynamodb):
-    """The filter reads every status that could qualify; the rule is
-    applied in code, so it is stated once."""
+    """The query reads every status; the rule is applied in code, so it is
+    stated once."""
     mock_table = MagicMock()
     mock_table.query.return_value = {"Items": [
         _mapped("CKV_AWS_18", 1, "m"), _raw("u", "unreviewed"), _raw("h", "hygiene"), _raw("e", None)]}
     mock_dynamodb.Table.return_value = mock_table
 
-    found = handler._query_open_findings("chain-1")
+    found = open_findings(handler._runtime(None), "chain-1")
 
     assert [f["finding_id"] for f in found] == ["m", "u"]
-    assert mock_table.query.call_args.kwargs["ExpressionAttributeValues"][":raw"] == "raw"
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -2263,7 +2280,7 @@ def test_a_stale_fix_with_no_control_goes_back_to_raw(
     result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
 
     reopen = mock_table.update_item.call_args_list[0].kwargs
-    assert reopen["ExpressionAttributeValues"][":reopened"] == "raw"
+    assert _values(reopen)["status"] == "raw"
     assert mock_get_client.return_value.messages.create.called is redrafted
     assert result["fix_proposed_count"] == (1 if redrafted else 0)
 
@@ -2283,7 +2300,7 @@ def _accepted(finding_id, applies_after=(), status="resolved", base=ACCEPTED_CON
         **_mapped("AWS-0132", 1, finding_id),
         "status": status,
         "proposed_fix": {"diff": ACCEPTED_DIFF, "applies_after": list(applies_after),
-                         "base_sha256": handler._content_sha256(base) if base else None},
+                         "base_sha256": content_sha256(base) if base else None},
     }
 
 
@@ -2332,8 +2349,8 @@ def test_a_chain_roots_at_the_last_accepted_fix_not_the_snapshot(
     assert mock_lambda_client.invoke.call_count == 2
     # And the redraft records the accepted fix as what it is built on.
     written = _written(mock_table, 0)
-    assert written[":pf"]["applies_after"] == [
-        {"finding_id": "f1", "diff_sha256": handler._diff_sha256(ACCEPTED_DIFF)}
+    assert written["proposed_fix"]["applies_after"] == [
+        {"finding_id": "f1", "diff_sha256": diff_sha256(ACCEPTED_DIFF)}
     ]
 
 
@@ -2370,9 +2387,9 @@ def test_a_rejected_fix_is_not_a_root(
 
     assert result["fix_proposed_count"] == 1
     assert mock_s3.get_object.call_args.kwargs["Key"] == "scans/chain-1/main.tf"
-    assert _written(mock_table, 0)[":pf"]["applies_after"] == []
+    assert _written(mock_table, 0)["proposed_fix"]["applies_after"] == []
     # Rooted at the snapshot, so the base is the snapshot file's own hash.
-    assert _written(mock_table, 0)[":pf"]["base_sha256"] == handler._content_sha256(original)
+    assert _written(mock_table, 0)["proposed_fix"]["base_sha256"] == content_sha256(original)
     # No root rescan: the snapshot's counts are already in the table.
     assert mock_lambda_client.invoke.call_count == 1
 
@@ -2415,8 +2432,8 @@ def test_a_rule_the_accepted_root_already_cleared_is_superseded_by_it(
     mock_get_client.return_value.messages.create.assert_not_called()
     assert mock_lambda_client.invoke.call_count == 1
     values = _written(mock_table, 0)
-    assert values[":status"] == "superseded"
-    assert values[":by"] == "f1"
+    assert values["status"] == "superseded"
+    assert values["superseded_by"] == "f1"
 
 
 def test_the_root_is_the_accepted_fix_with_the_longest_chain():
@@ -2424,7 +2441,7 @@ def test_the_root_is_the_accepted_fix_with_the_longest_chain():
     accepted fix already applied. Anything else would drop a fix."""
     with patch.object(handler, "dynamodb") as mock_dynamodb, \
             patch.object(handler, "s3") as mock_s3, \
-            patch.object(handler, "_invoke_self_check", return_value=([], [])):
+            patch.object(handler, "_scan", return_value=([], [])):
         mock_table = MagicMock()
         mock_table.query.return_value = {"Items": [
             _accepted("f1"),
@@ -2434,7 +2451,7 @@ def test_the_root_is_the_accepted_fix_with_the_longest_chain():
         mock_dynamodb.Table.return_value = mock_table
         mock_s3.get_object.return_value = {"Body": SimpleNamespace(read=lambda: b"x")}
 
-        _, _, _, chain, _ = handler._chain_root("chain-1", "main.tf")
+        _, _, _, chain, _ = chain_root(handler._runtime(None), "chain-1", "main.tf")
 
     assert [c["finding_id"] for c in chain] == ["f1", "f2", "f3"]
     assert mock_s3.get_object.call_args.kwargs["Key"] == "fixes/chain-1/f3/main.tf"
@@ -2448,11 +2465,11 @@ def test_a_chain_rooted_at_a_fix_inherits_its_base_hash():
     root["proposed_fix"]["base_sha256"] = "snapshot-hash"
     with patch.object(handler, "dynamodb") as mock_dynamodb, \
             patch.object(handler, "s3") as mock_s3, \
-            patch.object(handler, "_invoke_self_check", return_value=([], [])):
+            patch.object(handler, "_scan", return_value=([], [])):
         mock_dynamodb.Table.return_value.query.return_value = {"Items": [root]}
         mock_s3.get_object.return_value = {"Body": SimpleNamespace(read=lambda: b"x")}
 
-        *_, base_sha256 = handler._chain_root("chain-1", "main.tf")
+        *_, base_sha256 = chain_root(handler._runtime(None), "chain-1", "main.tf")
 
     assert base_sha256 == "snapshot-hash"
 
@@ -2460,11 +2477,11 @@ def test_a_chain_rooted_at_a_fix_inherits_its_base_hash():
 def test_a_chain_rooted_at_a_fix_from_before_base_hashes_has_none():
     with patch.object(handler, "dynamodb") as mock_dynamodb, \
             patch.object(handler, "s3") as mock_s3, \
-            patch.object(handler, "_invoke_self_check", return_value=([], [])):
+            patch.object(handler, "_scan", return_value=([], [])):
         mock_dynamodb.Table.return_value.query.return_value = {"Items": [_accepted("f1", base=None)]}
         mock_s3.get_object.return_value = {"Body": SimpleNamespace(read=lambda: b"x")}
 
-        *_, base_sha256 = handler._chain_root("chain-1", "main.tf")
+        *_, base_sha256 = chain_root(handler._runtime(None), "chain-1", "main.tf")
 
     assert base_sha256 is None
 
@@ -2501,22 +2518,6 @@ def test_an_accepted_fix_that_does_not_parse_fails_the_whole_file(
 
 
 # ---------- pagination ----------
-
-def test_query_all_follows_last_evaluated_key():
-    """DynamoDB applies FilterExpression after the 1MB read cap, so a page can
-    come back nearly empty with more matches still pending."""
-    table = MagicMock()
-    table.query.side_effect = [
-        {"Items": [{"n": 1}], "LastEvaluatedKey": {"pk": "PR#x", "sk": "FINDING#a"}},
-        {"Items": [{"n": 2}, {"n": 3}]},
-    ]
-
-    items = handler._query_all(table, KeyConditionExpression="pk = :pk")
-
-    assert items == [{"n": 1}, {"n": 2}, {"n": 3}]
-    assert table.query.call_count == 2
-    assert table.query.call_args.kwargs["ExclusiveStartKey"] == {"pk": "PR#x", "sk": "FINDING#a"}
-
 
 # ---------- one file per invocation, and continuing a file across invocations ----------
 #
@@ -2559,9 +2560,6 @@ def test_a_file_can_be_remediated_on_its_own(
 
     result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
 
-    mapped_query = mock_table.query.call_args_list[0].kwargs
-    assert "#file = :file" in mapped_query["FilterExpression"]
-    assert mapped_query["ExpressionAttributeValues"][":file"] == "main.tf"
     assert result["file"] == "main.tf"
     assert result["fix_proposed_count"] == 1
     assert result["remaining"] == 0
@@ -2652,8 +2650,8 @@ def test_a_continuation_roots_at_the_fix_it_was_told_to(
         c.kwargs["Key"] for c in mock_s3.get_object.call_args_list
     ]  # the pristine file is also read, for the finding's flagged lines
     assert ACCEPTED_CONTENT in _prompt_of(mock_get_client, 0)
-    assert _written(mock_table, 0)[":pf"]["applies_after"] == [
-        {"finding_id": "f1", "diff_sha256": handler._diff_sha256(ACCEPTED_DIFF)}
+    assert _written(mock_table, 0)["proposed_fix"]["applies_after"] == [
+        {"finding_id": "f1", "diff_sha256": diff_sha256(ACCEPTED_DIFF)}
     ]
     assert result["fix_proposed_count"] == 2
     assert result["remaining"] == 0
@@ -2764,9 +2762,9 @@ def test_a_question_is_answered_and_the_fix_is_redrafted_on_the_answer(
 
     assert result["fix_proposed_count"] == 1
     written = _written(mock_table, 0)
-    assert written[":status"] == "fix-proposed"
-    assert written[":pf"]["assumptions"] == []
-    assert written[":pf"]["questions"] == [_answered("no")]
+    assert written["status"] == "fix-proposed"
+    assert written["proposed_fix"]["assumptions"] == []
+    assert written["proposed_fix"]["questions"] == [_answered("no")]
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -2790,10 +2788,10 @@ def test_an_unknown_answer_holds_the_fix_without_becoming_an_assumption(
 
     assert result["needs_human_only_count"] == 1
     written = _written(mock_table, 0)
-    assert written[":status"] == "needs-human-only"
-    assert written[":pf"]["assumptions"] == []
-    assert written[":pf"]["questions"][0]["answer"] == "unknown"
-    assert written[":pf"]["cleared"] is True  # the scanner was satisfied; the hold is the gate
+    assert written["status"] == "needs-human-only"
+    assert written["proposed_fix"]["assumptions"] == []
+    assert written["proposed_fix"]["questions"][0]["answer"] == "unknown"
+    assert written["proposed_fix"]["cleared"] is True  # the scanner was satisfied; the hold is the gate
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -2818,8 +2816,8 @@ def test_without_a_context_agent_questions_are_recorded_unanswered_and_hold(
     assert mock_lambda_client.invoke.call_count == 1
     assert result["needs_human_only_count"] == 1
     # Recorded as asked and unanswered, with the reason; not as an assumption.
-    assert _written(mock_table, 0)[":pf"]["assumptions"] == []
-    [q] = _written(mock_table, 0)[":pf"]["questions"]
+    assert _written(mock_table, 0)["proposed_fix"]["assumptions"] == []
+    [q] = _written(mock_table, 0)["proposed_fix"]["questions"]
     assert q["question"] == QUESTION and q["answer"] == "unknown"
     assert "No context-agent" in q["explanation"]
 
@@ -2869,7 +2867,7 @@ def test_flagged_lines_are_taken_from_the_original_with_their_numbers():
     finding = _mapped("r", 10, "f1")
     finding["line_range"] = [10, 11]
 
-    out = handler._flagged_lines(DRIFT_ORIGINAL, finding)
+    out = flagged_lines(DRIFT_ORIGINAL, finding)
 
     assert out.splitlines() == ["8: line 8", "9: line 9", "10: line 10", "11: line 11",
                                 "12: line 12", "13: line 13"]
@@ -2879,7 +2877,7 @@ def test_flagged_lines_clip_to_the_file_and_tolerate_a_missing_end():
     finding = _mapped("r", 1, "f1")
     finding["line_range"] = [1, None]
 
-    assert handler._flagged_lines(DRIFT_ORIGINAL, finding).splitlines() == [
+    assert flagged_lines(DRIFT_ORIGINAL, finding).splitlines() == [
         "1: line 1", "2: line 2", "3: line 3",
     ]
 
@@ -2888,8 +2886,8 @@ def test_flagged_lines_are_empty_without_a_line_or_past_the_end():
     no_line = {**_mapped("r", None, "f1"), "line_range": [None, None]}
     past_end = {**_mapped("r", 99, "f1"), "line_range": [99, 99]}
 
-    assert handler._flagged_lines(DRIFT_ORIGINAL, no_line) == ""
-    assert handler._flagged_lines(DRIFT_ORIGINAL, past_end) == ""
+    assert flagged_lines(DRIFT_ORIGINAL, no_line) == ""
+    assert flagged_lines(DRIFT_ORIGINAL, past_end) == ""
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -2956,13 +2954,7 @@ def test_the_prompt_carries_the_rule_s_title_description_resource_and_control():
             "citation_span": "All four S3 Block Public Access settings",
         }],
     }
-    with patch.object(handler, "_get_anthropic_client") as mock_get_client:
-        mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
-            {"corrected_file_content": "x", "rationale": "r", "assumptions": []}
-        )
-        handler._call_remediation_agent(finding, "x")
-
-    prompt = _prompt_of(mock_get_client, 0)
+    prompt = fix_prompt(finding, "x")
     assert (
         "  rule_id: AWS-0091\n"
         "  title: S3 Access Block should Ignore Public Acls\n"
@@ -2980,13 +2972,7 @@ def test_a_record_without_those_fields_gets_the_prompt_it_always_had():
     "title: " with nothing after it."""
     finding = {**_mapped("CKV_AWS_18", 1, "f1"), "title": "", "description": "", "resource": "",
                "control_mappings": []}
-    with patch.object(handler, "_get_anthropic_client") as mock_get_client:
-        mock_get_client.return_value.messages.create.return_value = _fake_anthropic_response(
-            {"corrected_file_content": "x", "rationale": "r", "assumptions": []}
-        )
-        handler._call_remediation_agent(finding, "x")
-
-    prompt = _prompt_of(mock_get_client, 0)
+    prompt = fix_prompt(finding, "x")
     assert "  rule_id: CKV_AWS_18\n  severity: HIGH\n" in prompt
     for absent in ("title:", "description:", "resource:", "mapped control:"):
         assert absent not in prompt
@@ -3006,7 +2992,7 @@ def _two_buckets():
         _on(_mapped("CKV2_AWS_6", 1, "f1", source="checkov"), "aws_s3_bucket.a"),
         _on(_mapped("AWS-0086", 1, "f2"), "aws_s3_bucket.a"),
         _on(_mapped("AWS-0086", 10, "f3"), "aws_s3_bucket.b"),
-    ], key=handler._remediation_order)
+    ], key=remediation_order)
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -3049,8 +3035,8 @@ def test_a_rule_a_chained_fix_settled_on_this_resource_is_superseded_while_it_st
 
     superseded = mock_table.update_item.call_args_list[1].kwargs
     assert superseded["Key"]["sk"] == "FINDING#f2"
-    assert superseded["ExpressionAttributeValues"][":status"] == "superseded"
-    assert superseded["ExpressionAttributeValues"][":by"] == "f1"
+    assert _values(superseded)["status"] == "superseded"
+    assert _values(superseded)["superseded_by"] == "f1"
     # f3 was drafted against f1's content, as the chain says.
     assert "fix a" in _prompt_of(mock_get_client, 1)
 
@@ -3138,7 +3124,7 @@ def test_a_draft_that_fixes_the_wrong_resource_is_held(
     pair = sorted([
         _on(_mapped("CKV_AWS_24", 1, "f1", source="checkov"), "aws_security_group.bastion"),
         _on(_mapped("CKV_AWS_24", 10, "f2", source="checkov"), "aws_security_group.legacy"),
-    ], key=handler._remediation_order)
+    ], key=remediation_order)
     bastion_still_open = {"findings": [
         _on(_mapped("CKV_AWS_24", 1, "f1", source="checkov"), "aws_security_group.bastion"),
     ]}
@@ -3157,10 +3143,10 @@ def test_a_draft_that_fixes_the_wrong_resource_is_held(
     assert result["needs_human_only_count"] == 1
     assert result["fix_proposed_count"] == 1
     held, proposed = _written(mock_table, 0), _written(mock_table, 1)
-    assert held[":pf"]["cleared"] is False
-    assert held[":pf"]["self_check_passed"] is False
-    assert proposed[":pf"]["cleared"] is True
-    assert proposed[":pf"]["self_check_passed"] is True
+    assert held["proposed_fix"]["cleared"] is False
+    assert held["proposed_fix"]["self_check_passed"] is False
+    assert proposed["proposed_fix"]["cleared"] is True
+    assert proposed["proposed_fix"]["self_check_passed"] is True
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -3177,7 +3163,7 @@ def test_one_of_two_instances_fixed_on_a_resource_does_not_supersede_the_other(
     pair = sorted([
         _on(_mapped("AWS-0107", 3, "f1"), "aws_security_group.bastion"),
         _on(_mapped("AWS-0107", 8, "f2"), "aws_security_group.bastion"),
-    ], key=handler._remediation_order)
+    ], key=remediation_order)
     after_f1 = {"findings": [_on(_mapped("AWS-0107", 8, "f2"), "aws_security_group.bastion")]}
 
     mock_table = MagicMock()
@@ -3214,7 +3200,7 @@ ROTATED_AT_B = ('resource "aws_kms_key" "k" {\n  description = "reports"\n'
 def _kms_fix(status="fix-proposed", base=KEY_AT_A, **extra):
     return {**_mapped("CKV_AWS_7", 1, "kms", source="checkov"), "status": status,
             "proposed_fix": {"diff": ACCEPTED_DIFF, "applies_after": [],
-                             "base_sha256": handler._content_sha256(base) if base else None,
+                             "base_sha256": content_sha256(base) if base else None,
                              "self_check_passed": True, **extra}}
 
 
@@ -3251,20 +3237,19 @@ def test_a_fix_drafted_before_the_file_changed_is_redrafted_on_it(
     result = handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
 
     reopen = mock_table.update_item.call_args_list[0].kwargs
-    assert reopen["ExpressionAttributeValues"][":reopened"] == "mapped"
+    assert _values(reopen)["status"] == "mapped"
     # Conditional on what was read: a decision made meanwhile is not undone.
-    assert reopen["ConditionExpression"] == "#status = :was"
-    assert reopen["ExpressionAttributeValues"][":was"] == status
-    assert "has changed since" in reopen["ExpressionAttributeValues"][":reason"]
+    assert _condition(reopen) == ("status", status)
+    assert "has changed since" in _values(reopen)["proposed_fix.stale_reason"]
     [event] = _events(mock_table)
     assert (event["actor"], event["action"]) == ("system", "reopened")
     assert event["pk"] == "PR#chain-1#FINDING#kms"
 
     # Drafted on the snapshot, and records the snapshot as its base.
     assert "aws_kms_alias" in _prompt_of(mock_get_client, 0)
-    redraft = _written(mock_table, 1)[":pf"]
+    redraft = _written(mock_table, 1)["proposed_fix"]
     assert redraft["applies_after"] == []
-    assert redraft["base_sha256"] == handler._content_sha256(KEY_AT_A + ALIAS)
+    assert redraft["base_sha256"] == content_sha256(KEY_AT_A + ALIAS)
     assert result["fix_proposed_count"] == 1
 
 
@@ -3288,7 +3273,7 @@ def test_a_fix_with_no_recorded_base_is_redrafted_too(
 
     handler.handler({"pr_id": "chain-1", "file": "main.tf"}, None)
 
-    assert "before fixes recorded" in _written(mock_table, 0)[":reason"]
+    assert "before fixes recorded" in _written(mock_table, 0)["proposed_fix.stale_reason"]
 
 
 @patch.object(handler, "_get_anthropic_client")
@@ -3334,7 +3319,7 @@ def test_a_continuation_does_not_reopen_the_chain_it_resumes(
 
     handler.handler({"pr_id": "chain-1", "file": "main.tf", "resume_from": "kms"}, None)
 
-    assert all(":reopened" not in c.kwargs["ExpressionAttributeValues"]
+    assert all(_values(c.kwargs)["status"] != "mapped"
                for c in mock_table.update_item.call_args_list)
     mock_table.put_item.assert_not_called()
 
@@ -3347,17 +3332,17 @@ def test_a_committed_fix_is_neither_reopened_nor_a_root():
     table = MagicMock()
     table.query.return_value = {"Items": [committed]}
     with patch.object(handler, "dynamodb") as mock_dynamodb, patch.object(handler, "s3") as mock_s3, \
-            patch.object(handler, "_invoke_self_check") as rescan:
+            patch.object(handler, "_scan") as rescan:
         mock_dynamodb.Table.return_value = table
         mock_s3.get_object.return_value = _snapshot(ROTATED_AT_B)
 
-        assert handler._reopen_stale_fixes("chain-1", "main.tf", [committed]) == []
-        content, _, _, chain, base = handler._chain_root("chain-1", "main.tf")
+        assert reopen_stale_fixes(handler._runtime(None), "chain-1", "main.tf", [committed]) == []
+        content, _, _, chain, base = chain_root(handler._runtime(None), "chain-1", "main.tf")
 
     table.update_item.assert_not_called()
     rescan.assert_not_called()
     assert (content, chain) == (ROTATED_AT_B, [])
-    assert base == handler._content_sha256(ROTATED_AT_B)
+    assert base == content_sha256(ROTATED_AT_B)
 
 
 @pytest.mark.parametrize("finding", [
@@ -3366,7 +3351,7 @@ def test_a_committed_fix_is_neither_reopened_nor_a_root():
     _mapped("CKV_AWS_7", 1, "kms"),
 ], ids=["held-or-rejected", "no-longer-detected", "no-fix"])
 def test_only_a_proposed_or_accepted_fix_is_ever_stale(finding):
-    assert handler._stale_reason(finding, "some-other-hash") is None
+    assert stale_reason(finding, "some-other-hash") is None
 
 
 def test_a_finding_the_stale_fix_superseded_is_reopened_with_it():
@@ -3380,11 +3365,11 @@ def test_a_finding_the_stale_fix_superseded_is_reopened_with_it():
         mock_dynamodb.Table.return_value = table
         mock_s3.get_object.return_value = _snapshot(KEY_AT_A + ALIAS)
 
-        reopened = handler._reopen_stale_fixes("chain-1", "main.tf", [stale, by_it, by_other])
+        reopened = reopen_stale_fixes(handler._runtime(None), "chain-1", "main.tf", [stale, by_it, by_other])
 
     assert [f["finding_id"] for f in reopened] == ["kms", "s1"]
     assert by_it["status"] == "mapped" and "superseded_by" not in by_it
-    assert "REMOVE superseded_by" in table.update_item.call_args_list[1].kwargs["UpdateExpression"]
+    assert _removed(table.update_item.call_args_list[1].kwargs) == ["superseded_by"]
     assert by_other["status"] == "superseded"
     assert len(_events(table)) == 2
 
@@ -3400,7 +3385,7 @@ def test_a_fix_decided_while_being_reopened_is_left_as_decided():
         mock_dynamodb.Table.return_value = table
         mock_s3.get_object.return_value = _snapshot(KEY_AT_A + ALIAS)
 
-        assert handler._reopen_stale_fixes("chain-1", "main.tf", [stale]) == []
+        assert reopen_stale_fixes(handler._runtime(None), "chain-1", "main.tf", [stale]) == []
 
     assert stale["status"] == "fix-proposed"
     table.put_item.assert_not_called()
