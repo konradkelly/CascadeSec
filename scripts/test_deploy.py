@@ -47,6 +47,8 @@ def root(tmp_path):
     (tmp_path / "core" / "cascadesec_core").mkdir(parents=True)
     (tmp_path / "core" / "cascadesec_core" / "__init__.py").write_bytes(b"")
     (tmp_path / "core" / "cascadesec_core" / "mapping.py").write_bytes(b"UNREVIEWED = 'unreviewed'\n")
+    (tmp_path / "core" / "cascadesec_aws").mkdir()
+    (tmp_path / "core" / "cascadesec_aws" / "blobs.py").write_bytes(b"import boto3\n")
     return tmp_path
 
 
@@ -210,7 +212,7 @@ def git_at(committed):
     """git, answering `show REF:PATH` and `ls-tree` from {path: bytes}."""
     def git(cmd, capture_output=True):
         if "ls-tree" in cmd:
-            listed = "\n".join(p for p in committed if p.startswith(cmd[-1] + "/"))
+            listed = "\n".join(p for p in committed if p.startswith(tuple(f"{d}/" for d in cmd[cmd.index("--") + 1:])))
             return subprocess.CompletedProcess(cmd, 0, listed.encode(), b"")
         return subprocess.CompletedProcess(cmd, 0, committed[cmd[-1].split(":", 1)[1]], b"")
     return git
@@ -236,13 +238,24 @@ def test_a_core_file_missing_here_is_named(tmp_path):
     with pytest.raises(deploy.Stop) as e:
         deploy.check_code(tmp_path, "origin/main", git=git_at(committed))
     assert "core/cascadesec_core/mapping.py (in origin/main, missing here)" in str(e.value)
+
+
+def test_a_vendored_adapter_is_compared_and_missed_like_the_core(tmp_path):
+    (tmp_path / "core" / "cascadesec_aws").mkdir(parents=True)
+    (tmp_path / "core" / "cascadesec_aws" / "blobs.py").write_bytes(b"edited = True\n")
+    committed = {"core/cascadesec_aws/blobs.py": b"edited = False\n", "core/cascadesec_aws/records.py": b"x = 1\n"}
+    with pytest.raises(deploy.Stop) as e:
+        deploy.check_code(tmp_path, "origin/main", git=git_at(committed))
+    assert "core/cascadesec_aws/blobs.py" in str(e.value)
+    assert "core/cascadesec_aws/records.py (in origin/main, missing here)" in str(e.value)
     assert "__init__.py" not in str(e.value)
 
 
 # ---------- build/: the Lambdas that vendor the core ----------
 
-@pytest.mark.parametrize("function", deploy.VENDORED_CORE)
-def test_a_plan_assembles_the_build_directory_first(root, function):
+@pytest.mark.parametrize("function, adapters", [("mapping-agent", []),
+                                                ("remediation-agent", ["cascadesec_aws/blobs.py"])])
+def test_a_plan_assembles_the_build_directory_first(root, function, adapters):
     stale = root / "build" / function / "left_over.py"
     stale.parent.mkdir(parents=True)
     stale.write_text("from an earlier run")
@@ -251,7 +264,7 @@ def test_a_plan_assembles_the_build_directory_first(root, function):
     assert code == 0 and f"build/{function}" in out
     built = root / "build" / function
     assert sorted(p.relative_to(built).as_posix() for p in built.rglob("*") if p.is_file()) == [
-        "cascadesec_core/__init__.py", "cascadesec_core/mapping.py", "handler.py"]
+        *adapters, "cascadesec_core/__init__.py", "cascadesec_core/mapping.py", "handler.py"]
     # Byte copies: line endings and all, as the precondition's hashes need.
     assert (built / "handler.py").read_bytes() == b"import cascadesec_core\r\n"
 
@@ -293,7 +306,7 @@ def test_the_guard_compares_every_file_a_zip_is_built_from():
     runtime-spec §8), so it is packaged code like any handler."""
     zipped = zipped_files()
     assert {"lambda/mapping-agent/handler.py", "lambda/remediation-agent/handler.py"} <= zipped
-    assert "core/cascadesec_core/mapping.py" in zipped
+    assert {"core/cascadesec_core/mapping.py", "core/cascadesec_aws/records.py"} <= zipped
     assert zipped <= set(deploy.packaged_paths(REPO)), zipped - set(deploy.packaged_paths(REPO))
 
 

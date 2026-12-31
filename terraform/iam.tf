@@ -183,6 +183,16 @@ data "aws_iam_policy_document" "remediation_agent" {
     ]
   }
 
+  # A CDK app's template or its .sources file may not exist, and the loop
+  # goes on without it. Without this grant S3 calls a missing key forbidden,
+  # which the loop reports as an error (review_api's statement below says why
+  # there is no prefix condition).
+  statement {
+    sid       = "TellMissingFromForbidden"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.artifacts.arn]
+  }
+
   # Active tracing needs the function to be able to ship its segments.
   # Region-scoped resource ARNs don't exist for these two actions.
   statement {

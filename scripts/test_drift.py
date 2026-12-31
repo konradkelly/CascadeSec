@@ -270,7 +270,7 @@ def root(tmp_path, monkeypatch):
         'github_app_id = "1"\nalarm_email = "k@example.test"\ngithub_writer_app_id = "2"\n')
     (tmp_path / "terraform" / "deploy.tfplan").write_text("the plan someone is reading")
     monkeypatch.setattr(deploy, "packaged_paths", lambda repo: [])
-    monkeypatch.setattr(deploy, "VENDORED_CORE", ())
+    monkeypatch.setattr(deploy, "VENDORED_CORE", {})
     return tmp_path / "terraform"
 
 
